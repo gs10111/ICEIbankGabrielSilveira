@@ -97,7 +97,7 @@ services:
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
       JWT_SEGREDO: ${JWT_SEGREDO:-iceibank-sprint2-segredo-de-desenvolvimento-trocar-em-producao}
-      LAMBDA_DOCKER_NETWORK: iceibank_default
+      LAMBDA_DOCKER_NETWORK: ${COMPOSE_PROJECT_NAME:-iceibank}_default
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./serverless/build:/serverless:ro
