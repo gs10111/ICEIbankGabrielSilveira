@@ -105,7 +105,9 @@ public class Coordenador {
         List<String> abortadas = estado.alterar(() -> estado.coordenacoes().values().stream()
                 .filter(c -> c.estado() == Coordenacao.Estado.PREPARANDO)
                 .map(c -> {
-                    estado.coordenacoes().put(c.txId(), c.decidida(Decisao.ABORT, c.participantes()));
+                    estado.coordenacoes().put(c.txId(), c.decidida(Decisao.ABORT, c.participantes().stream()
+                            .map(m -> m.comVoto(Voto.NAO, "a coordenadora caiu antes de decidir: aborto presumido"))
+                            .toList()));
                     return c.txId();
                 })
                 .toList());
@@ -199,7 +201,7 @@ public class Coordenador {
 
     private ResultadoTransferencia resumo(Coordenacao c, boolean reenvio) {
         List<String> motivos = c.participantes().stream()
-                .filter(m -> m.voto() != Voto.SIM).map(Coordenacao.Membro::motivo)
+                .filter(m -> m.voto() != Voto.SIM).map(Coordenacao.Membro::motivo).distinct()
                 .filter(Objects::nonNull).toList();
         List<Integer> pendentes = c.participantes().stream()
                 .filter(m -> !m.confirmou()).map(Coordenacao.Membro::agencia).distinct().toList();

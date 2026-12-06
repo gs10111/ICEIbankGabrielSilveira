@@ -220,6 +220,8 @@ class CoordenadorTest {
 
             assertThat(reiniciado.statusDe(txId).decisao()).isEqualTo("ABORT");
             assertThat(eventosDa(LIDER)).contains("2PC_ABORTO_PRESUMIDO");
+            assertThat(estados.get(LIDER).coordenacoes().get(txId).participantes())
+                    .allSatisfy(m -> assertThat(m.motivo()).contains("aborto presumido"));
             assertThat(conta(0).saldo()).isEqualByComparingTo("1000.00");
             assertThat(conta(1).saldo()).isEqualByComparingTo("800.00");
             assertThat(somaDasReservas()).isEqualByComparingTo("0");
@@ -273,7 +275,7 @@ class CoordenadorTest {
 
             assertThat(daNova.txId()).isEqualTo(txId);
             assertThat(daNova.resultado()).isEqualTo(Decisao.ABORT);
-            assertThat(daNova.motivos()).anySatisfy(m -> assertThat(m).contains("coordenadora " + LIDER));
+            assertThat(daNova.motivos()).singleElement().satisfies(m -> assertThat(m).contains("coordenadora " + LIDER));
             assertThat(conta(0).reservado()).isEqualByComparingTo("100.00");
             assertThat(estados.get(0).participacoes().get(txId + ":DEBITO").estado())
                     .isEqualTo(Participacao.Estado.PREPARADO);
