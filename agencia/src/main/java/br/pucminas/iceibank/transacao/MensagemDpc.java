@@ -17,7 +17,8 @@ public final class MensagemDpc {
 
     public record RespostaVoto(Voto voto, String motivo, List<Integer> vetorEnvio) { }
 
-    public record Decidir(@NotBlank String txId, @NotNull Decisao decisao, List<Integer> vetorEnvio) { }
+    public record Decidir(@NotBlank String txId, @NotNull Decisao decisao, @NotNull Integer coordenador,
+                          List<Integer> vetorEnvio) { }
 
     public record Confirmacao(boolean ok, Map<Integer, BigDecimal> saldos, List<Integer> vetorEnvio) { }
 

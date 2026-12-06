@@ -159,7 +159,7 @@ public class Coordenador {
                 Map.of("txId", c.txId(), "para", m.agencia(), "decisao", c.decisao().name()));
         try {
             MensagemDpc.Confirmacao confirmacao = mensageiro.entregarDecisao(m.agencia(),
-                    new MensagemDpc.Decidir(c.txId(), c.decisao(), envio.valores()));
+                    new MensagemDpc.Decidir(c.txId(), c.decisao(), idAgencia, envio.valores()));
             receber(confirmacao.vetorEnvio());
             BigDecimal saldo = confirmacao.saldos() == null ? null : confirmacao.saldos().get(m.operacao().idConta());
             confirmar(c.txId(), m.operacao().tipo(), saldo);
@@ -239,7 +239,7 @@ public class Coordenador {
                 null, null, false, null);
     }
 
-    private static String txIdPara(int idOrigem, String chaveIdempotencia) {
+    static String txIdPara(int idOrigem, String chaveIdempotencia) {
         if (chaveIdempotencia == null || chaveIdempotencia.isBlank()) {
             return UUID.randomUUID().toString();
         }

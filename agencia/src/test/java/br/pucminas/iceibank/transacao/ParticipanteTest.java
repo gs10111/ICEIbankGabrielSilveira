@@ -57,7 +57,11 @@ class ParticipanteTest {
     }
 
     private MensagemDpc.Decidir decidir(String txId, Decisao decisao) {
-        return new MensagemDpc.Decidir(txId, decisao, List.of(0, 0, 2));
+        return decidirDe(COORDENADOR, txId, decisao);
+    }
+
+    private MensagemDpc.Decidir decidirDe(int coordenador, String txId, Decisao decisao) {
+        return new MensagemDpc.Decidir(txId, decisao, coordenador, List.of(0, 0, 2));
     }
 
     private Conta conta(int id) {
@@ -224,6 +228,57 @@ class ParticipanteTest {
             participante.decidir(decidir("tx-2", Decisao.ABORT));
 
             assertThat(conta(0).reservado()).isEqualByComparingTo("80.00");
+        }
+    }
+
+    @Nested
+    @DisplayName("a transacao pertence a coordenadora que pediu o primeiro voto")
+    class DonaDaTransacao {
+        @Test
+        @DisplayName("outra coordenadora pede voto para o mesmo txId: NAO com o motivo, e a promessa da primeira fica intacta")
+        void outraCoordenadoraRecebeNao() {
+            participante.preparar(preparar("tx-1", Operacao.Tipo.DEBITO, 0, "30.00"));
+
+            MensagemDpc.RespostaVoto voto = participante.preparar(new MensagemDpc.Preparar("tx-1",
+                    new Operacao(Operacao.Tipo.DEBITO, 0, new BigDecimal("30.00")), 1, List.of(0, 1, 0)));
+
+            assertThat(voto.voto()).isEqualTo(Voto.NAO);
+            assertThat(voto.motivo()).contains("coordenadora " + COORDENADOR);
+            assertThat(conta(0).reservado()).isEqualByComparingTo("30.00");
+            assertThat(estado.participacoes().get("tx-1:DEBITO").coordenador()).isEqualTo(COORDENADOR);
+        }
+
+        @Test
+        @DisplayName("o credito do mesmo txId tambem e recusado se a promessa e de outra coordenadora")
+        void outroTipoDoMesmoTxIdTambemRecusado() {
+            participante.preparar(preparar("tx-1", Operacao.Tipo.DEBITO, 0, "30.00"));
+
+            MensagemDpc.RespostaVoto voto = participante.preparar(new MensagemDpc.Preparar("tx-1",
+                    new Operacao(Operacao.Tipo.CREDITO, 3, new BigDecimal("30.00")), 1, List.of(0, 1, 0)));
+
+            assertThat(voto.voto()).isEqualTo(Voto.NAO);
+            assertThat(estado.participacoes()).doesNotContainKey("tx-1:CREDITO");
+        }
+
+        @Test
+        @DisplayName("ABORT de outra coordenadora e aceito sem liberar a reserva prometida a primeira")
+        void abortDeOutraNaoLibera() {
+            participante.preparar(preparar("tx-1", Operacao.Tipo.DEBITO, 0, "30.00"));
+
+            assertThat(participante.decidir(decidirDe(1, "tx-1", Decisao.ABORT)).ok()).isTrue();
+
+            assertThat(conta(0).reservado()).isEqualByComparingTo("30.00");
+            assertThat(estado.participacoes().get("tx-1:DEBITO").estado()).isEqualTo(Participacao.Estado.PREPARADO);
+        }
+
+        @Test
+        @DisplayName("COMMIT de outra coordenadora e recusado: so a dona decide")
+        void commitDeOutraRecusado() {
+            participante.preparar(preparar("tx-1", Operacao.Tipo.DEBITO, 0, "30.00"));
+
+            assertThrows(TransacaoDesconhecidaException.class,
+                    () -> participante.decidir(decidirDe(1, "tx-1", Decisao.COMMIT)));
+            assertThat(conta(0).saldo()).isEqualByComparingTo("100.00");
         }
     }
 

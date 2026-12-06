@@ -53,6 +53,14 @@ public class Participante {
 
         boolean[] votouAgora = {false};
         Participacao participacao = estado.alterar(() -> {
+            Optional<Participacao> deOutra = daTransacao(pedido.txId()).stream()
+                    .filter(p -> p.coordenador() != pedido.coordenador()).findFirst();
+            if (deOutra.isPresent()) {
+                votouAgora[0] = true;
+                return new Participacao(pedido.txId(), pedido.coordenador(), operacao, Participacao.Estado.ABORTADO,
+                        "transacao " + pedido.txId() + " ja tem voto prometido a coordenadora "
+                                + deOutra.get().coordenador() + "; so ela decide");
+            }
             Participacao existente = estado.participacoes().get(chave);
             if (existente != null) {
                 return existente;
@@ -82,7 +90,7 @@ public class Participante {
 
     public MensagemDpc.Confirmacao decidir(MensagemDpc.Decidir pedido) {
         receber(pedido.vetorEnvio());
-        List<Participacao> minhas = daTransacao(pedido.txId());
+        List<Participacao> minhas = daTransacao(pedido.txId(), pedido.coordenador());
         if (minhas.isEmpty()) {
             if (pedido.decisao() == Decisao.ABORT) {
                 return new MensagemDpc.Confirmacao(true, Map.of(), relogio.aoEnviar().valores());
@@ -97,7 +105,7 @@ public class Participante {
         List<Participacao> aplicadas = new ArrayList<>();
         Map<Integer, BigDecimal> saldos = estado.alterar(() -> {
             Map<Integer, BigDecimal> depois = new TreeMap<>();
-            for (Participacao p : daTransacao(pedido.txId())) {
+            for (Participacao p : daTransacao(pedido.txId(), pedido.coordenador())) {
                 Conta conta = contaDe(p.operacao());
                 if (p.estado() == Participacao.Estado.PREPARADO) {
                     aplicar(pedido.decisao(), p.operacao(), conta);
@@ -147,7 +155,7 @@ public class Participante {
             registro.registrar("2PC_RESOLVIDA_POR_CONSULTA", relogio.eventoLocal(),
                     Map.of("txId", p.txId(), "decisao", decisao.name(), "coordenador", p.coordenador(),
                             "idConta", p.operacao().idConta()));
-            decidir(new MensagemDpc.Decidir(p.txId(), decisao, null));
+            decidir(new MensagemDpc.Decidir(p.txId(), decisao, p.coordenador(), null));
             avisouBloqueio.remove(p.txId());
         } catch (RestClientException e) {
             if (avisouBloqueio.add(p.txId())) {
@@ -189,6 +197,10 @@ public class Participante {
 
     private List<Participacao> daTransacao(String txId) {
         return estado.participacoes().values().stream().filter(p -> p.txId().equals(txId)).toList();
+    }
+
+    private List<Participacao> daTransacao(String txId, int coordenador) {
+        return daTransacao(txId).stream().filter(p -> p.coordenador() == coordenador).toList();
     }
 
     private Conta contaDe(Operacao operacao) {

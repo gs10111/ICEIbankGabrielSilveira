@@ -65,8 +65,12 @@ class CoordenadorTest {
     }
 
     private Coordenador novoCoordenador() {
-        return new Coordenador(agencias.get(LIDER), new Particionador(3), estados.get(LIDER),
-                new RelogioVetorial(LIDER, 3), registros.get(LIDER), rede, new InjetorDeFalhas(agencias.get(LIDER), DPC));
+        return novoCoordenador(LIDER);
+    }
+
+    private Coordenador novoCoordenador(int id) {
+        return new Coordenador(agencias.get(id), new Particionador(3), estados.get(id),
+                new RelogioVetorial(id, 3), registros.get(id), rede, new InjetorDeFalhas(agencias.get(id), DPC));
     }
 
     private Conta conta(int id) {
@@ -249,6 +253,41 @@ class CoordenadorTest {
         @DisplayName("participante pergunta por transacao que a coordenadora nao conhece: ABORT")
         void desconhecidaEhAbort() {
             assertThat(coordenador.statusDe("nunca-existiu").decisao()).isEqualTo("ABORT");
+        }
+    }
+
+    @Nested
+    @DisplayName("troca de lider com transacao em duvida")
+    class TrocaDeLider {
+        @Test
+        @DisplayName("a nova lider repete a transferencia que a antiga deixou em duvida: ABORT dela, promessa da antiga intacta, e a decisao da antiga vale")
+        void novaLiderNaoSequestraATransacao() {
+            BigDecimal antes = somaDosSaldos();
+            String txId = Coordenador.txIdPara(0, "chave-k");
+            Operacao debito = new Operacao(Operacao.Tipo.DEBITO, 0, new BigDecimal("100.00"));
+            Operacao credito = new Operacao(Operacao.Tipo.CREDITO, 1, new BigDecimal("100.00"));
+            participantes.get(0).preparar(new MensagemDpc.Preparar(txId, debito, LIDER, null));
+            participantes.get(1).preparar(new MensagemDpc.Preparar(txId, credito, LIDER, null));
+
+            ResultadoTransferencia daNova = novoCoordenador(1).coordenar(0, 1, new BigDecimal("100.00"), "chave-k");
+
+            assertThat(daNova.txId()).isEqualTo(txId);
+            assertThat(daNova.resultado()).isEqualTo(Decisao.ABORT);
+            assertThat(daNova.motivos()).anySatisfy(m -> assertThat(m).contains("coordenadora " + LIDER));
+            assertThat(conta(0).reservado()).isEqualByComparingTo("100.00");
+            assertThat(estados.get(0).participacoes().get(txId + ":DEBITO").estado())
+                    .isEqualTo(Participacao.Estado.PREPARADO);
+
+            Coordenacao.Membro md = new Coordenacao.Membro(0, debito, Voto.SIM, null, false, null);
+            Coordenacao.Membro mc = new Coordenacao.Membro(1, credito, Voto.SIM, null, false, null);
+            estados.get(LIDER).alterar(() -> estados.get(LIDER).coordenacoes().put(txId,
+                    new Coordenacao(txId, Coordenacao.Estado.DECIDIDA, Decisao.COMMIT, List.of(md, mc))));
+            novoCoordenador().reentregarPendentes();
+
+            assertThat(conta(0).saldo()).isEqualByComparingTo("900.00");
+            assertThat(conta(1).saldo()).isEqualByComparingTo("900.00");
+            assertThat(somaDosSaldos()).isEqualByComparingTo(antes);
+            assertThat(somaDasReservas()).isEqualByComparingTo("0");
         }
     }
 

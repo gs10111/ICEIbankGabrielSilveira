@@ -51,14 +51,21 @@ class ProtocoloControllerTest {
                 .andExpect(jsonPath("$.participacoes[?(@.txId=='rota-1')].estado").value("PREPARADO"))
                 .andExpect(jsonPath("$.contas[?(@.id==3)].reservado").value(100));
 
-        postar("/2pc/decidir", "{\"txId\":\"rota-1\",\"decisao\":\"COMMIT\"}",
+        postar("/2pc/decidir", "{\"txId\":\"rota-1\",\"decisao\":\"COMMIT\",\"coordenador\":2}",
                 status().isOk(), jsonPath("$.ok").value(true), jsonPath("$.saldos.3").value(200.0));
     }
 
     @Test
     @DisplayName("COMMIT de transacao que o participante nao conhece: 409")
     void commitDesconhecidoDevolve409() throws Exception {
-        postar("/2pc/decidir", "{\"txId\":\"nunca-vista\",\"decisao\":\"COMMIT\"}", status().isConflict());
+        postar("/2pc/decidir", "{\"txId\":\"nunca-vista\",\"decisao\":\"COMMIT\",\"coordenador\":2}",
+                status().isConflict());
+    }
+
+    @Test
+    @DisplayName("decisao sem dizer quem e a coordenadora: 400, o participante nao aplica decisao anonima")
+    void decisaoSemCoordenadorDevolve400() throws Exception {
+        postar("/2pc/decidir", "{\"txId\":\"rota-x\",\"decisao\":\"ABORT\"}", status().isBadRequest());
     }
 
     @Test
