@@ -2,6 +2,8 @@ package br.pucminas.iceibank.transacao;
 
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.config.DpcProperties;
+import br.pucminas.iceibank.config.NuvemProperties;
+import br.pucminas.iceibank.nuvem.EventosNuvem;
 import br.pucminas.iceibank.modelo.conta.Conta;
 import br.pucminas.iceibank.modelo.evento.Evento;
 import br.pucminas.iceibank.modelo.particao.Particionador;
@@ -44,11 +46,13 @@ class CoordenadorTest {
     private final Set<Integer> foraDoAr = new HashSet<>();
     private final Set<Integer> recusaDecisao = new HashSet<>();
     private RedeFalsa rede;
+    private NuvemFalsa nuvem;
     private Coordenador coordenador;
 
     @BeforeEach
     void montarTresAgencias() {
         rede = new RedeFalsa();
+        nuvem = new NuvemFalsa();
         for (int id = 0; id < 3; id++) {
             AgenciaProperties agencia = new AgenciaProperties(id, 3, URLS, pasta.resolve("agencia-" + id).toString());
             agencias.put(id, agencia);
@@ -70,7 +74,8 @@ class CoordenadorTest {
 
     private Coordenador novoCoordenador(int id) {
         return new Coordenador(agencias.get(id), new Particionador(3), estados.get(id),
-                new RelogioVetorial(id, 3), registros.get(id), rede, new InjetorDeFalhas(agencias.get(id), DPC));
+                new RelogioVetorial(id, 3), registros.get(id), rede, new InjetorDeFalhas(agencias.get(id), DPC),
+                nuvem);
     }
 
     private Conta conta(int id) {
@@ -259,6 +264,20 @@ class CoordenadorTest {
     }
 
     @Nested
+    @DisplayName("comprovante na nuvem")
+    class Nuvem {
+        @Test
+        @DisplayName("a decisao vai para a nuvem depois de gravada: COMMIT e ABORT, com o txId")
+        void publicaDepoisDeGravar() {
+            ResultadoTransferencia commit = coordenador.coordenar(0, 1, new BigDecimal("100.00"), null);
+            ResultadoTransferencia abort = coordenador.coordenar(3, 1, new BigDecimal("5000.00"), null);
+
+            assertThat(nuvem.publicadas).containsExactly(commit.txId() + ":COMMIT", abort.txId() + ":ABORT");
+            assertThat(nuvem.decisaoJaGravada).containsOnly(true);
+        }
+    }
+
+    @Nested
     @DisplayName("troca de lider com transacao em duvida")
     class TrocaDeLider {
         @Test
@@ -316,6 +335,23 @@ class CoordenadorTest {
             assertThrows(ChaveIdempotenciaConflitanteException.class,
                     () -> coordenador.coordenar(0, 1, new BigDecimal("999.00"), "chave-2"));
             assertThat(conta(0).saldo()).isEqualByComparingTo("900.00");
+        }
+    }
+
+    class NuvemFalsa extends EventosNuvem {
+        final List<String> publicadas = new java.util.ArrayList<>();
+        final List<Boolean> decisaoJaGravada = new java.util.ArrayList<>();
+
+        NuvemFalsa() {
+            super(new AgenciaProperties(LIDER, 3, URLS, "target"),
+                    new NuvemProperties("", "", "us-east-1", 500), new RelogioVetorial(LIDER, 3), null);
+        }
+
+        @Override
+        public void publicarDecisao(Coordenacao c) {
+            publicadas.add(c.txId() + ":" + c.decisao());
+            Coordenacao gravada = estados.get(LIDER).coordenacoes().get(c.txId());
+            decisaoJaGravada.add(gravada != null && gravada.decisao() == c.decisao());
         }
     }
 

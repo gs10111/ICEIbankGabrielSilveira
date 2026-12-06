@@ -1,6 +1,7 @@
 package br.pucminas.iceibank.transacao;
 
 import br.pucminas.iceibank.config.AgenciaProperties;
+import br.pucminas.iceibank.nuvem.EventosNuvem;
 import br.pucminas.iceibank.modelo.conta.ValorInvalidoException;
 import br.pucminas.iceibank.modelo.particao.Particionador;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
@@ -34,12 +35,13 @@ public class Coordenador {
     private final RegistroDeEventos registro;
     private final MensageiroDpc mensageiro;
     private final InjetorDeFalhas falhas;
+    private final EventosNuvem nuvem;
     private final ExecutorService paralelo = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicBoolean reentregando = new AtomicBoolean(false);
 
     public Coordenador(AgenciaProperties agencia, Particionador particionador, EstadoDuravel estado,
                        RelogioVetorial relogio, RegistroDeEventos registro, MensageiroDpc mensageiro,
-                       InjetorDeFalhas falhas) {
+                       InjetorDeFalhas falhas, EventosNuvem nuvem) {
         this.idAgencia = agencia.id();
         this.particionador = particionador;
         this.estado = estado;
@@ -47,6 +49,7 @@ public class Coordenador {
         this.registro = registro;
         this.mensageiro = mensageiro;
         this.falhas = falhas;
+        this.nuvem = nuvem;
     }
 
     public ResultadoTransferencia coordenar(int idOrigem, int idDestino, BigDecimal valor, String chaveIdempotencia) {
@@ -83,6 +86,7 @@ public class Coordenador {
             return c;
         });
         registro.registrar("2PC_DECISAO_" + decisao, relogio.eventoLocal(), Map.of("txId", txId));
+        nuvem.publicarDecisao(decidida);
         falhas.falhar("coordenador-apos-decidir");
 
         entregar(decidida);

@@ -34,6 +34,11 @@ services:
       JWT_SEGREDO: ${JWT_SEGREDO:-iceibank-sprint2-segredo-de-desenvolvimento-trocar-em-producao}
       TOKEN_INTERNO: ${TOKEN_INTERNO:?defina TOKEN_INTERNO no arquivo .env}
       FALHA_2PC: "${FALHA_2PC_0:-}"
+      SNS_TOPIC_ARN: ${SNS_TOPIC_ARN:-}
+      AWS_ENDPOINT_URL: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
     volumes:
       - dados-agencia-0:/app/data
     restart: on-failure
@@ -83,6 +88,19 @@ services:
     depends_on:
       agencia-0:
         condition: service_healthy
+
+  localstack:
+    image: localstack/localstack:latest
+    container_name: iceibank-localstack
+    profiles: ["nuvem"]
+    ports: ["4566:4566"]
+    environment:
+      LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+      LAMBDA_DOCKER_NETWORK: iceibank_default
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./serverless/build:/serverless:ro
+      - ./localstack:/scripts:ro
 
 volumes:
   broker-dados:

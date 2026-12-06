@@ -39,3 +39,9 @@ seguranca:
   segredo-jwt: ${JWT_SEGREDO:iceibank-sprint1-segredo-de-desenvolvimento-trocar-em-producao}
   validade-em-segundos: ${JWT_VALIDADE:900}
   token-entre-agencias: ${TOKEN_INTERNO:}
+
+nuvem:
+  sns-topic-arn: ${SNS_TOPIC_ARN:}
+  endpoint: ${AWS_ENDPOINT_URL:}
+  regiao: ${AWS_REGION:us-east-1}
+  timeout-ms: ${NUVEM_TIMEOUT_MS:2000}
