@@ -90,12 +90,13 @@ services:
         condition: service_healthy
 
   localstack:
-    image: localstack/localstack:latest
+    image: localstack/localstack:2026.11.2
     container_name: iceibank-localstack
     profiles: ["nuvem"]
-    ports: ["4566:4566"]
+    ports: ["127.0.0.1:4566:4566"]
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN:-}
+      JWT_SEGREDO: ${JWT_SEGREDO:-iceibank-sprint2-segredo-de-desenvolvimento-trocar-em-producao}
       LAMBDA_DOCKER_NETWORK: iceibank_default
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

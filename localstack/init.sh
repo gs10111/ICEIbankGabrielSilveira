@@ -22,12 +22,14 @@ awslocal dynamodb create-table --table-name comprovantes \
 echo "Criando o papel (IAM) e as funcoes Lambda..."
 awslocal iam create-role --role-name lambda-role \
   --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}' >/dev/null
-for FUNCAO in gerar-comprovante consultar-comprovante; do
-  awslocal lambda create-function --function-name $FUNCAO --runtime nodejs22.x --handler index.handler \
-    --role arn:aws:iam::$CONTA:role/lambda-role --zip-file fileb:///serverless/$FUNCAO.zip \
-    --environment "Variables={BUCKET=iceibank-comprovantes,TABELA=comprovantes}" >/dev/null
-  awslocal lambda wait function-active-v2 --function-name $FUNCAO
-done
+criar_funcao() {
+  awslocal lambda create-function --function-name "$1" --runtime nodejs22.x --handler index.handler \
+    --role arn:aws:iam::$CONTA:role/lambda-role --zip-file "fileb:///serverless/$1.zip" \
+    --environment "Variables={$2}" >/dev/null
+  awslocal lambda wait function-active-v2 --function-name "$1"
+}
+criar_funcao gerar-comprovante "BUCKET=iceibank-comprovantes,TABELA=comprovantes"
+criar_funcao consultar-comprovante "BUCKET=iceibank-comprovantes,TABELA=comprovantes,JWT_SEGREDO=${JWT_SEGREDO:?JWT_SEGREDO ausente no container}"
 
 echo "Ligando a fila a gerar-comprovante..."
 awslocal lambda create-event-source-mapping --function-name gerar-comprovante --event-source-arn $FILA \
@@ -48,4 +50,4 @@ awslocal lambda add-permission --function-name consultar-comprovante --statement
   --source-arn "arn:aws:execute-api:$REGIAO:$CONTA:$API/*/GET/comprovantes/*" >/dev/null
 awslocal apigateway create-deployment --rest-api-id $API --stage-name prod >/dev/null
 
-echo "Pronto. Consulta: http://localhost:4566/_aws/execute-api/$API/prod/comprovantes/<txId>"
+echo "Pronto. Consulta (com o JWT da agencia): http://localhost:4566/_aws/execute-api/$API/prod/comprovantes/<txId>"
