@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.util.Map;
@@ -22,6 +23,8 @@ public class FiltroJwt extends OncePerRequestFilter {
     private final String tokenEntreAgencias;
     private final ObjectMapper json = new ObjectMapper();
 
+    private static final UrlPathHelper CAMINHO = new UrlPathHelper();
+
     public FiltroJwt(JwtService jwtService, String tokenEntreAgencias) {
         this.jwtService = jwtService;
         this.tokenEntreAgencias = tokenEntreAgencias;
@@ -30,7 +33,7 @@ public class FiltroJwt extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest requisicao, HttpServletResponse resposta,
                                     FilterChain corrente) throws ServletException, IOException {
-        String caminho = requisicao.getRequestURI();
+        String caminho = CAMINHO.getLookupPathForRequest(requisicao);
 
         if (ehPublico(caminho)) {
             corrente.doFilter(requisicao, resposta);

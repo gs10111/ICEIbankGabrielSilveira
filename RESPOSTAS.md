@@ -1053,6 +1053,12 @@ gravação extra por mensagem.
 - **As rotas internas estão publicadas no host.** As portas 4016–4018 servem `/transferencias` ao
   frontend e ao app, e a mesma porta responde `/2pc/*`. Só o token separa as duas coisas.
 - **Não tem rotação.** Trocar o segredo exige reiniciar as três agências juntas.
+- **A rota precisa ser reconhecida como interna.** Uma revisão de segurança encontrou um desvio, e eu o
+  confirmei ao vivo. O filtro classificava a rota pelo caminho cru (`getRequestURI`), mas o Spring
+  roteia pelo caminho normalizado. `/2pc;x=1/decidir` ou `/%32pc/decidir` não começavam com `/2pc/`,
+  então o filtro os tratava como rota de cliente: **qualquer cliente logado** chegava ao participante e
+  podia forjar um COMMIT. A correção classifica pelo mesmo caminho que o Spring usa
+  (`UrlPathHelper.getLookupPathForRequest`), com o teste `caminhoDisfarcadoContinuaInterno`.
 
 Mais robusto: **TLS mútuo** com um certificado por agência, para a conexão provar *quem* é o remetente
 e cifrar o tráfego. Além disso, uma **rede privada** só para as rotas internas: uma segunda porta, não

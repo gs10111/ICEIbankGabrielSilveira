@@ -15,9 +15,11 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -217,6 +219,25 @@ class AutenticacaoTest {
             mvc().perform(get("/2pc/transacoes").header("x-token-interno", "chute"))
                     .andExpect(status().isUnauthorized());
             mvc().perform(get("/2pc/transacoes").header("Authorization", tokenValido()))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("caminho disfarcado (matrix param, letra codificada) nao tira a rota interna da protecao")
+        void caminhoDisfarcadoContinuaInterno() throws Exception {
+            for (String disfarce : List.of("/2pc;x=1/transacoes", "/%32pc/transacoes",
+                    "/bully;x/coordenador", "/contas/615;x/interno")) {
+                mvc().perform(get(URI.create(disfarce)).header("Authorization", tokenValido()))
+                        .andExpect(status().isUnauthorized());
+            }
+        }
+
+        @Test
+        @DisplayName("JWT de usuario nao forja decisao do 2PC por caminho disfarcado")
+        void decidirDisfarcadoRecusado() throws Exception {
+            mvc().perform(post(URI.create("/2pc;a=b/decidir")).header("Authorization", tokenValido())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"txId\":\"x\",\"decisao\":\"COMMIT\",\"coordenador\":2}"))
                     .andExpect(status().isUnauthorized());
         }
     }
