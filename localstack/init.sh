@@ -7,8 +7,8 @@ FILA=arn:aws:sqs:$REGIAO:$CONTA:comprovantes
 API=iceibank
 
 echo "Criando topico SNS, fila SQS e a inscricao entre eles..."
-awslocal sns create-topic --name iceibank-transferencias-concluidas >/dev/null
 awslocal sqs create-queue --queue-name comprovantes >/dev/null
+awslocal sns create-topic --name iceibank-transferencias-concluidas >/dev/null
 awslocal sns subscribe --topic-arn $TOPICO --protocol sqs --notification-endpoint $FILA \
   --attributes RawMessageDelivery=true >/dev/null
 

@@ -15,7 +15,7 @@ public class AgendaDoProtocolo {
     private final DpcProperties dpc;
     private final Participante participante;
     private final Coordenador coordenador;
-    private final ScheduledExecutorService agenda = Executors.newScheduledThreadPool(2, tarefa -> {
+    private final ScheduledExecutorService agenda = Executors.newScheduledThreadPool(3, tarefa -> {
         Thread thread = new Thread(tarefa, "2pc-agenda");
         thread.setDaemon(true);
         return thread;
@@ -35,6 +35,8 @@ public class AgendaDoProtocolo {
         agenda.scheduleWithFixedDelay(() -> seguro("resolucao de duvida", participante::resolverEmDuvida),
                 0, dpc.intervaloMs(), TimeUnit.MILLISECONDS);
         agenda.scheduleWithFixedDelay(() -> seguro("reentrega de decisoes", coordenador::reentregarPendentes),
+                dpc.intervaloMs(), dpc.intervaloMs(), TimeUnit.MILLISECONDS);
+        agenda.scheduleWithFixedDelay(() -> seguro("caixa de saida da nuvem", coordenador::publicarComprovantesPendentes),
                 dpc.intervaloMs(), dpc.intervaloMs(), TimeUnit.MILLISECONDS);
     }
 

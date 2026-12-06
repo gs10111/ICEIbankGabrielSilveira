@@ -42,10 +42,19 @@ public class EventosNuvem {
         return nuvem.snsTopicArn() != null && !nuvem.snsTopicArn().isBlank();
     }
 
-    public void publicarDecisao(Coordenacao coordenacao) {
-        if (ativo()) {
-            Thread.ofVirtual().start(() -> publicar(coordenacao));
+    public boolean prontaParaReceber() {
+        if (!ativo()) {
+            return false;
         }
+        try {
+            if (contarInscricoes() > 0) {
+                return true;
+            }
+            registro.registrar("NUVEM_TOPICO_SEM_INSCRICAO", relogio.eventoLocal(), Map.of("topico", nuvem.snsTopicArn()));
+        } catch (RuntimeException e) {
+            registro.registrar("NUVEM_INDISPONIVEL", relogio.eventoLocal(), Map.of("erro", e.getClass().getSimpleName()));
+        }
+        return false;
     }
 
     public boolean publicar(Coordenacao coordenacao) {
@@ -65,6 +74,10 @@ public class EventosNuvem {
 
     protected void enviar(String mensagem) {
         cliente().publish(PublishRequest.builder().topicArn(nuvem.snsTopicArn()).message(mensagem).build());
+    }
+
+    protected int contarInscricoes() {
+        return cliente().listSubscriptionsByTopic(r -> r.topicArn(nuvem.snsTopicArn())).subscriptions().size();
     }
 
     private String mensagem(Coordenacao c) {

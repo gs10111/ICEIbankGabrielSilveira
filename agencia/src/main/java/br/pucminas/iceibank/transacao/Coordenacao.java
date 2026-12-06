@@ -3,8 +3,13 @@ package br.pucminas.iceibank.transacao;
 import java.math.BigDecimal;
 import java.util.List;
 
-public record Coordenacao(String txId, Estado estado, Decisao decisao, List<Membro> participantes) {
+public record Coordenacao(String txId, Estado estado, Decisao decisao, List<Membro> participantes,
+                          boolean comprovantePublicado) {
     public enum Estado { PREPARANDO, DECIDIDA, CONCLUIDA }
+
+    public Coordenacao(String txId, Estado estado, Decisao decisao, List<Membro> participantes) {
+        this(txId, estado, decisao, participantes, false);
+    }
 
     public record Membro(int agencia, Operacao operacao, Voto voto, String motivo, boolean confirmou,
                          BigDecimal saldoAposDecisao) {
@@ -18,7 +23,7 @@ public record Coordenacao(String txId, Estado estado, Decisao decisao, List<Memb
     }
 
     public Coordenacao decidida(Decisao decisao, List<Membro> comVotos) {
-        return new Coordenacao(txId, Estado.DECIDIDA, decisao, comVotos);
+        return new Coordenacao(txId, Estado.DECIDIDA, decisao, comVotos, comprovantePublicado);
     }
 
     public Coordenacao comConfirmacao(Operacao.Tipo tipo, BigDecimal saldo) {
@@ -27,7 +32,15 @@ public record Coordenacao(String txId, Estado estado, Decisao decisao, List<Memb
                 .toList();
         boolean todos = novos.stream().allMatch(Membro::confirmou);
         Estado novoEstado = estado == Estado.DECIDIDA && todos ? Estado.CONCLUIDA : estado;
-        return new Coordenacao(txId, novoEstado, decisao, novos);
+        return new Coordenacao(txId, novoEstado, decisao, novos, comprovantePublicado);
+    }
+
+    public boolean comprovantePendente() {
+        return decisao != null && !comprovantePublicado;
+    }
+
+    public Coordenacao comComprovantePublicado() {
+        return new Coordenacao(txId, estado, decisao, participantes, true);
     }
 
     public Membro membro(Operacao.Tipo tipo) {

@@ -38,6 +38,7 @@ public class Coordenador {
     private final EventosNuvem nuvem;
     private final ExecutorService paralelo = Executors.newVirtualThreadPerTaskExecutor();
     private final AtomicBoolean reentregando = new AtomicBoolean(false);
+    private final AtomicBoolean publicando = new AtomicBoolean(false);
 
     public Coordenador(AgenciaProperties agencia, Particionador particionador, EstadoDuravel estado,
                        RelogioVetorial relogio, RegistroDeEventos registro, MensageiroDpc mensageiro,
@@ -86,7 +87,6 @@ public class Coordenador {
             return c;
         });
         registro.registrar("2PC_DECISAO_" + decisao, relogio.eventoLocal(), Map.of("txId", txId));
-        nuvem.publicarDecisao(decidida);
         falhas.falhar("coordenador-apos-decidir");
 
         entregar(decidida);
@@ -117,6 +117,27 @@ public class Coordenador {
                 .toList());
         for (String txId : abortadas) {
             registro.registrar("2PC_ABORTO_PRESUMIDO", relogio.eventoLocal(), Map.of("txId", txId));
+        }
+    }
+
+    public void publicarComprovantesPendentes() {
+        if (!nuvem.ativo() || !publicando.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            List<Coordenacao> pendentes = estado.coordenacoes().values().stream()
+                    .filter(Coordenacao::comprovantePendente).toList();
+            if (pendentes.isEmpty() || !nuvem.prontaParaReceber()) {
+                return;
+            }
+            for (Coordenacao pendente : pendentes) {
+                if (nuvem.publicar(pendente)) {
+                    estado.alterar(() -> estado.coordenacoes().computeIfPresent(pendente.txId(),
+                            (txId, atual) -> atual.comComprovantePublicado()));
+                }
+            }
+        } finally {
+            publicando.set(false);
         }
     }
 

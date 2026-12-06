@@ -107,9 +107,32 @@ class EventosNuvemTest {
         assertThat(registro.ultimos(1).get(0).detalhes()).containsEntry("erro", "SdkClientException");
     }
 
+    @Test
+    @DisplayName("topico sem nenhuma inscricao nao esta pronto: o SNS aceitaria e descartaria o evento")
+    void topicoSemInscricaoNaoEstaPronto() {
+        EventosFalsos eventos = eventos(TOPICO);
+        eventos.inscricoes = 0;
+
+        assertThat(eventos.prontaParaReceber()).isFalse();
+        assertThat(tipos()).containsExactly("NUVEM_TOPICO_SEM_INSCRICAO");
+    }
+
+    @Test
+    @DisplayName("topico com inscricao esta pronto; nuvem fora do ar nao esta")
+    void prontidao() {
+        EventosFalsos eventos = eventos(TOPICO);
+        assertThat(eventos.prontaParaReceber()).isTrue();
+
+        eventos.foraDoAr = true;
+        assertThat(eventos.prontaParaReceber()).isFalse();
+        assertThat(eventos(TOPICO.replace("iceibank", "x")).prontaParaReceber()).isTrue();
+        assertThat(eventos("").prontaParaReceber()).isFalse();
+    }
+
     static class EventosFalsos extends EventosNuvem {
         final List<String> enviadas = new ArrayList<>();
         boolean foraDoAr = false;
+        int inscricoes = 1;
 
         EventosFalsos(AgenciaProperties agencia, NuvemProperties nuvem, RelogioVetorial relogio,
                       RegistroDeEventos registro) {
@@ -122,6 +145,14 @@ class EventosNuvemTest {
                 throw SdkClientException.create("Unable to execute HTTP request: Connection refused");
             }
             enviadas.add(mensagem);
+        }
+
+        @Override
+        protected int contarInscricoes() {
+            if (foraDoAr) {
+                throw SdkClientException.create("Unable to execute HTTP request: Connection refused");
+            }
+            return inscricoes;
         }
     }
 }

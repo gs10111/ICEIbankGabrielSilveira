@@ -52,7 +52,8 @@ async function main() {
     for (const c of visao.coordenacoes) {
       const pendentes = c.participantes.filter((m) => !m.confirmou).map((m) => m.agencia);
       const aguardando = pendentes.length && c.estado === 'DECIDIDA' ? `  aguardando confirmacao de ${pendentes.join(',')}` : '';
-      console.log(`  [coordenador]  ${curto(c.txId)}  estado=${c.estado}  decisao=${c.decisao}${aguardando}`);
+      const comprovante = c.decisao ? `  comprovante=${c.comprovantePublicado ? 'publicado' : 'na caixa de saida'}` : '';
+      console.log(`  [coordenador]  ${curto(c.txId)}  estado=${c.estado}  decisao=${c.decisao}${aguardando}${comprovante}`);
     }
     for (const p of visao.participacoes) {
       const o = p.operacao;

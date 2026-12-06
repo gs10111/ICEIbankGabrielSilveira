@@ -264,16 +264,122 @@ class CoordenadorTest {
     }
 
     @Nested
-    @DisplayName("comprovante na nuvem")
-    class Nuvem {
+    @DisplayName("caixa de saida (outbox) do comprovante")
+    class CaixaDeSaida {
+        private boolean publicado(String txId) {
+            return estados.get(LIDER).coordenacoes().get(txId).comprovantePublicado();
+        }
+
         @Test
-        @DisplayName("a decisao vai para a nuvem depois de gravada: COMMIT e ABORT, com o txId")
-        void publicaDepoisDeGravar() {
+        @DisplayName("a decisao sai do 2PC ja na caixa de saida, gravada junto com ela, e a publicacao a marca como enviada")
+        void decisaoEntraNaCaixaEPublica() {
             ResultadoTransferencia commit = coordenador.coordenar(0, 1, new BigDecimal("100.00"), null);
             ResultadoTransferencia abort = coordenador.coordenar(3, 1, new BigDecimal("5000.00"), null);
+            assertThat(nuvem.publicadas).isEmpty();
+            assertThat(publicado(commit.txId())).isFalse();
 
-            assertThat(nuvem.publicadas).containsExactly(commit.txId() + ":COMMIT", abort.txId() + ":ABORT");
-            assertThat(nuvem.decisaoJaGravada).containsOnly(true);
+            coordenador.publicarComprovantesPendentes();
+
+            assertThat(nuvem.publicadas).containsExactlyInAnyOrder(commit.txId() + ":COMMIT", abort.txId() + ":ABORT");
+            assertThat(publicado(commit.txId())).isTrue();
+            assertThat(publicado(abort.txId())).isTrue();
+        }
+
+        @Test
+        @DisplayName("topico ainda sem inscricao (nuvem recem-criada): nada sai, tudo fica na caixa")
+        void topicoSemInscricaoSegura() {
+            ResultadoTransferencia r = coordenador.coordenar(0, 1, new BigDecimal("100.00"), null);
+            nuvem.pronta = false;
+
+            coordenador.publicarComprovantesPendentes();
+
+            assertThat(nuvem.tentativas).isZero();
+            assertThat(publicado(r.txId())).isFalse();
+        }
+
+        @Test
+        @DisplayName("ja publicado nao sai de novo")
+        void naoRepublica() {
+            coordenador.coordenar(0, 1, new BigDecimal("100.00"), null);
+            coordenador.publicarComprovantesPendentes();
+
+            coordenador.publicarComprovantesPendentes();
+
+            assertThat(nuvem.publicadas).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("nuvem fora do ar: o evento fica na caixa e sai quando ela volta")
+        void nuvemForaFicaPendente() {
+            ResultadoTransferencia r = coordenador.coordenar(0, 1, new BigDecimal("100.00"), null);
+            nuvem.foraDoAr = true;
+            coordenador.publicarComprovantesPendentes();
+            assertThat(publicado(r.txId())).isFalse();
+
+            nuvem.foraDoAr = false;
+            coordenador.publicarComprovantesPendentes();
+
+            assertThat(publicado(r.txId())).isTrue();
+            assertThat(nuvem.publicadas).containsExactly(r.txId() + ":COMMIT");
+        }
+
+        @Test
+        @DisplayName("queda entre gravar a decisao e publicar: a coordenadora que volta publica o que ficou na caixa")
+        void quedaEntreDecidirEPublicar() {
+            Coordenacao.Membro debito = new Coordenacao.Membro(0,
+                    new Operacao(Operacao.Tipo.DEBITO, 0, new BigDecimal("100.00")), Voto.SIM, null, true, null);
+            Coordenacao.Membro credito = new Coordenacao.Membro(1,
+                    new Operacao(Operacao.Tipo.CREDITO, 1, new BigDecimal("100.00")), Voto.SIM, null, true, null);
+            estados.get(LIDER).alterar(() -> estados.get(LIDER).coordenacoes().put("tx-caiu",
+                    new Coordenacao("tx-caiu", Coordenacao.Estado.CONCLUIDA, Decisao.COMMIT, List.of(debito, credito))));
+
+            Coordenador reiniciado = novoCoordenador();
+            reiniciado.recuperar();
+            reiniciado.publicarComprovantesPendentes();
+
+            assertThat(nuvem.publicadas).containsExactly("tx-caiu:COMMIT");
+        }
+
+        @Test
+        @DisplayName("aborto presumido tambem gera comprovante: a transacao que ficou na fase 1 vira ABORT publicado")
+        void abortoPresumidoPublica() {
+            Coordenacao.Membro debito = new Coordenacao.Membro(0,
+                    new Operacao(Operacao.Tipo.DEBITO, 0, new BigDecimal("100.00")), null, null, false, null);
+            Coordenacao.Membro credito = new Coordenacao.Membro(1,
+                    new Operacao(Operacao.Tipo.CREDITO, 1, new BigDecimal("100.00")), null, null, false, null);
+            estados.get(LIDER).alterar(() -> estados.get(LIDER).coordenacoes().put("tx-orfa",
+                    new Coordenacao("tx-orfa", Coordenacao.Estado.PREPARANDO, null, List.of(debito, credito))));
+
+            Coordenador reiniciado = novoCoordenador();
+            reiniciado.recuperar();
+            reiniciado.publicarComprovantesPendentes();
+
+            assertThat(nuvem.publicadas).containsExactly("tx-orfa:ABORT");
+        }
+
+        @Test
+        @DisplayName("transacao ainda na fase 1 nao tem o que publicar")
+        void semDecisaoNaoPublica() {
+            Coordenacao.Membro debito = new Coordenacao.Membro(0,
+                    new Operacao(Operacao.Tipo.DEBITO, 0, new BigDecimal("100.00")), null, null, false, null);
+            estados.get(LIDER).alterar(() -> estados.get(LIDER).coordenacoes().put("tx-votando",
+                    new Coordenacao("tx-votando", Coordenacao.Estado.PREPARANDO, null, List.of(debito))));
+
+            coordenador.publicarComprovantesPendentes();
+
+            assertThat(nuvem.publicadas).isEmpty();
+        }
+
+        @Test
+        @DisplayName("nuvem desligada (sem SNS_TOPIC_ARN): nada sai e nada e marcado, para publicar quando ligarem")
+        void nuvemDesligada() {
+            ResultadoTransferencia r = coordenador.coordenar(0, 1, new BigDecimal("100.00"), null);
+            nuvem.ligada = false;
+
+            coordenador.publicarComprovantesPendentes();
+
+            assertThat(nuvem.tentativas).isZero();
+            assertThat(publicado(r.txId())).isFalse();
         }
     }
 
@@ -340,7 +446,10 @@ class CoordenadorTest {
 
     class NuvemFalsa extends EventosNuvem {
         final List<String> publicadas = new java.util.ArrayList<>();
-        final List<Boolean> decisaoJaGravada = new java.util.ArrayList<>();
+        boolean ligada = true;
+        boolean pronta = true;
+        boolean foraDoAr = false;
+        int tentativas = 0;
 
         NuvemFalsa() {
             super(new AgenciaProperties(LIDER, 3, URLS, "target"),
@@ -348,10 +457,23 @@ class CoordenadorTest {
         }
 
         @Override
-        public void publicarDecisao(Coordenacao c) {
+        public boolean ativo() {
+            return ligada;
+        }
+
+        @Override
+        public boolean prontaParaReceber() {
+            return pronta;
+        }
+
+        @Override
+        public boolean publicar(Coordenacao c) {
+            tentativas++;
+            if (foraDoAr) {
+                return false;
+            }
             publicadas.add(c.txId() + ":" + c.decisao());
-            Coordenacao gravada = estados.get(LIDER).coordenacoes().get(c.txId());
-            decisaoJaGravada.add(gravada != null && gravada.decisao() == c.decisao());
+            return true;
         }
     }
 
