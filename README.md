@@ -1,4 +1,4 @@
-# ICEIBank — Sprints 1, 2 e 3
+# ICEIBank — Sprints 1 a 4
 
 Banco particionado em **três agências independentes**, cada uma responsável por uma
 partição de contas (`agência = id_conta % 3`). Toda operação é carimbada com um
@@ -9,13 +9,19 @@ heartbeat e failover automático, e nasce o **app Flutter** (`app_mobile/`): flu
 completo, painel da líder atualizado sozinho e modo **offline-first** com fila de operações
 pendentes, sincronizada pelo relógio vetorial.
 
-> **Há uma falha intencional nesta entrega.** Uma transferência entre agências que
-> encontra a agência de destino fora do ar **não reverte o débito**. Isso é exigido
-> pelo roteiro (seção 2 e tarefa §8.2), não é defeito: é o problema que o Sprint 4
-> resolve com transações distribuídas. Detalhe em [Limitação conhecida](#limitação-conhecida-intencional).
+No **Sprint 4** as agências rodam em **containers** com estado gravado em disco de forma
+atômica, e a transferência entre agências passa a ser um **Two-Phase Commit** coordenado
+pela líder: reserva de fundos, decisão durável, reentrega, aborto presumido e resolução de
+dúvida. As rotas internas exigem um segredo compartilhado (`x-token-interno`), e quedas
+podem ser injetadas em pontos exatos do protocolo (`FALHA_2PC`).
+
+> **A falha intencional do Sprint 1 está resolvida pelo 2PC.** Uma transferência para uma
+> agência fora do ar ou para uma conta inexistente agora aborta sem mover dinheiro. O
+> caminho antigo continua disponível com `"protocolo": "MENSAGERIA"`, para comparação.
+> Detalhe em [Limitação conhecida](#limitação-conhecida-intencional).
 
 Projeto da disciplina *Laboratório de Desenvolvimento de Aplicações Móveis e
-Distribuídas* — PUC Minas / ICEI, Unidade U2.
+Distribuídas* — PUC Minas / ICEI, Unidades U2 a U5.
 Aluno: **gabriel silveira** · RA 1466316 (OFFSET **16** → portas 4016/4017/4018).
 
 ---
@@ -29,7 +35,8 @@ Aluno: **gabriel silveira** · RA 1466316 (OFFSET **16** → portas 4016/4017/40
 | App mobile | Flutter 3.50 (Dart 3.14) · `http`, `hive_ce` (armazenamento local), `connectivity_plus` |
 | Consenso | algoritmo de Bully, heartbeat de 3 s, timeout de 1 s (configuráveis) |
 | Autenticação | JWT (jjwt) com filtro escrito à mão + BCrypt |
-| Persistência | em memória (Sprint 1 não exige banco) |
+| Persistência | arquivo JSON por agência, gravação atômica (temporário + fsync + rename) num volume Docker |
+| Transações | Two-Phase Commit: a líder do Bully coordena, as agências das contas participam |
 | Mensageria | RabbitMQ (CloudAMQP) via Spring AMQP — exchange *topic*, uma fila por agência |
 | Log de eventos | arquivo `.jsonl`, uma linha JSON por evento |
 
@@ -59,10 +66,13 @@ O mesmo vocabulário vale no frontend: `modelo/` · `visao/` · `controle/`.
 
 ## Como executar — com Docker (recomendado)
 
-Um comando, nada instalado além do Docker. Sobe o RabbitMQ, as 3 agências e o frontend:
+Sobe o RabbitMQ, as 3 agências e o frontend. Antes, crie o `.env` com o segredo das
+rotas internas (o compose se recusa a subir sem ele):
 
 ```bash
+cp .env.example .env              # troque TOKEN_INTERNO por um valor seu
 docker compose up --build
+node agencia/transacoes.js        # estado das transações 2PC em cada agência (lê o .env)
 ```
 
 | Endereço | O quê |
@@ -75,12 +85,24 @@ docker compose up --build
 docker compose ps          # estado e healthcheck de cada serviço
 docker compose logs -f agencia-1
 docker compose down        # para tudo
-docker compose down -v     # para tudo e APAGA os dados (.jsonl e filas)
+docker compose down -v     # para tudo e APAGA os dados (estado, .jsonl e filas)
 ```
 
 **Não precisa de conta no CloudAMQP:** o compose sobe o próprio broker. Para usar o
-CloudAMQP mesmo assim, copie `.env.example` para `.env` e preencha `RABBITMQ_URL` —
-o compose lê esse arquivo sozinho e nenhuma linha de código muda (12-Factor III).
+CloudAMQP mesmo assim, preencha `RABBITMQ_URL` no `.env` — o compose lê esse arquivo
+sozinho e nenhuma linha de código muda (12-Factor III).
+
+**Injetar uma queda no 2PC** (Parte D do Sprint 4). Cada ponto dispara uma vez e grava um
+marcador no volume. O `restart: on-failure` traz a agência de volta:
+
+```bash
+FALHA_2PC_2=coordenador-antes-de-decidir docker compose up -d agencia-2
+docker compose exec agencia-2 sh -c 'rm -f /app/data/falha-*'   # rearmar
+docker compose up -d agencia-2                                   # desarmar
+```
+
+Pontos: `participante-apos-votar`, `participante-antes-de-aplicar`,
+`coordenador-antes-de-decidir`, `coordenador-apos-decidir`.
 
 Três detalhes que a containerização exigiu, e só três:
 
@@ -92,7 +114,9 @@ Três detalhes que a containerização exigiu, e só três:
   resolve primeiro para `::1` (IPv6), e o nginx da imagem só escuta em IPv4.
 
 As 3 agências são a **mesma imagem** (`iceibank/agencia:1.0.0`); muda só `AGENCIA_ID` e
-a porta. Cada uma tem seu volume para o `.jsonl`, que o relógio vetorial relê no boot.
+a porta. Cada uma tem seu volume (`dados-agencia-N` em `/app/data`) com o
+`estado-agencia-N.json` (contas, senhas, transações 2PC) e o `.jsonl`, que o relógio
+vetorial relê no boot.
 
 ---
 
@@ -107,13 +131,16 @@ crie um arquivo `.env.local` na raiz (já está no `.gitignore`) com
 RABBITMQ_URL=amqps://usuario:senha@host.cloudamqp.com/vhost
 ```
 
-ou exporte `RABBITMQ_URL` no terminal. O `subir-agencias.sh` lê o arquivo sozinho.
+ou exporte `RABBITMQ_URL` no terminal. Desde o Sprint 4 também é obrigatório o
+`TOKEN_INTERNO` (no `.env`, copiado do `.env.example`). O `subir-agencias.sh` lê os dois
+arquivos sozinho.
 
 ```bash
 cd agencia
 mvn clean package
 
 # cada agência é o MESMO jar, identificado por variável de ambiente (12-Factor III)
+export TOKEN_INTERNO=troque-este-segredo
 AGENCIA_ID=0 SERVER_PORT=4016 java -jar target/iceibank-agencia-1.0.0.jar
 AGENCIA_ID=1 SERVER_PORT=4017 java -jar target/iceibank-agencia-1.0.0.jar
 AGENCIA_ID=2 SERVER_PORT=4018 java -jar target/iceibank-agencia-1.0.0.jar
@@ -204,20 +231,27 @@ O host também é editável na tela de login. Conta **0**, senha `ana123`.
 | GET | `/contas/{id}` | JWT | consulta saldo |
 | POST | `/contas/{id}/depositar` | JWT | depósito |
 | POST | `/contas/{id}/sacar` | JWT | saque |
-| POST | `/transferencias` | JWT | local (síncrona) ou entre agências (**publica mensagem**) |
-| GET | `/contas/{id}/interno` | `X-Agencia-Token` | **interna**, leitura que o extrato consolidado faz |
+| POST | `/transferencias` | JWT | **Sprint 4** — 2PC coordenado pela líder (200 COMMIT, 422 ABORT, 503 líder fora); `"protocolo":"MENSAGERIA"` usa o caminho do Sprint 2 |
+| GET | `/contas/{id}/interno` | `x-token-interno` | **interna**, leitura que o extrato consolidado faz |
 | GET | `/contas/{id}/historico` | JWT | **extra 1** — eventos da conta |
 | GET | `/eventos` | JWT | eventos da agência (alimenta a linha do tempo) |
 | GET | `/extrato-consolidado` | JWT | **extra 3** — soma saldos entre agências |
 | POST | `/contas/{id}/sincronizar` | JWT | **Sprint 3** — aplica operação feita offline se o vetor ainda for o mesmo; senão **409** com o estado atual |
-| POST | `/bully/eleicao` | `X-Agencia-Token` | **Sprint 3** — mensagem de eleição (o 200 é o "estou viva") |
-| POST | `/bully/coordenador` | `X-Agencia-Token` | **Sprint 3** — anúncio da nova líder |
+| POST | `/bully/eleicao` | `x-token-interno` | **Sprint 3** — mensagem de eleição (o 200 é o "estou viva") |
+| POST | `/bully/coordenador` | `x-token-interno` | **Sprint 3** — anúncio da nova líder |
 | GET | `/bully/lider` | pública | **Sprint 3** — quem esta agência acha que é a líder; usada pelo heartbeat e pelo app |
+| POST | `/2pc/preparar` | `x-token-interno` | **Sprint 4** — fase 1: voto SIM (reserva e grava) ou NAO |
+| POST | `/2pc/decidir` | `x-token-interno` | **Sprint 4** — fase 2: aplica COMMIT ou ABORT; só da coordenadora que pediu o voto |
+| POST | `/2pc/coordenar` | `x-token-interno` | **Sprint 4** — a agência que recebeu a transferência encaminha à líder |
+| GET | `/2pc/status/{txId}` | `x-token-interno` | **Sprint 4** — decisão da coordenadora; desconhecida = ABORT (aborto presumido) |
+| GET | `/2pc/transacoes` | `x-token-interno` | **Sprint 4** — contas com reservas, coordenações e participações (usada pelo `transacoes.js`) |
 
 Desde o Sprint 3, toda resposta de conta traz `vetorAtual`: o app guarda junto com o saldo
 e devolve em `/sincronizar`.
 
 Idempotência (**extra 2**): envie `Idempotency-Key: <valor>` em `POST /transferencias`.
+No 2PC, o txId é derivado da chave: repetir o pedido depois de um 503 devolve o
+resultado real (`reenvio: true`) sem transferir de novo.
 
 ---
 
@@ -233,44 +267,54 @@ Tudo tem default de desenvolvimento no `application.yml` e é sobrescrito por am
 | `AGENCIA_TOTAL` | `3` | número de agências (divisor da partição) |
 | `JWT_SEGREDO` | *(dev)* | chave HMAC — **trocar em produção** |
 | `JWT_VALIDADE` | `900` | validade do token, em segundos |
-| `AGENCIA_TOKEN` | *(dev)* | segredo da leitura interna entre agências |
+| `TOKEN_INTERNO` | *(sem default)* | **obrigatória** — segredo das rotas internas (Bully, 2PC, leitura interna). Vem do `.env` |
+| `AGENCIA_PASTA_DADOS` | `data` | pasta do estado e do `.jsonl` (`/app/data` no container) |
+| `DPC_TIMEOUT_MS` | `2000` | quanto a coordenadora espera um voto; timeout conta como NAO |
+| `DPC_INTERVALO_MS` | `3000` | intervalo da reentrega de decisões e da consulta de quem está em dúvida |
+| `DPC_TIMEOUT_ENCAMINHAMENTO_MS` | `15000` | quanto a agência espera a líder coordenar um pedido encaminhado |
+| `FALHA_2PC` | *(vazio)* | ponto de queda injetada (no compose: `FALHA_2PC_0/1/2`) |
+| `DPC_ATIVO` | `true` | `false` desliga a reentrega e a consulta periódicas (usado nos testes) |
 | `RABBITMQ_URL` | *(sem default)* | **obrigatória** — URL AMQP do broker. Sem ela a agência não sobe |
 | `RABBITMQ_EXCHANGE` | `iceibank.eventos` | nome da exchange |
 | `BULLY_INTERVALO_MS` | `3000` | intervalo do heartbeat que confere se a líder está viva |
 | `BULLY_TIMEOUT_MS` | `1000` | quanto esperar outra agência antes de considerá-la fora do ar |
 | `BULLY_ATIVO` | `true` | `false` desliga a eleição automática (usado nos testes) |
 
-O **mesmo jar** roda como as três agências sem recompilar. No Sprint 4, o
-`docker-compose` só precisa passar `environment:`.
+O **mesmo jar** roda como as três agências sem recompilar; o `docker-compose` só passa
+`environment:`.
 
 ---
 
 ## Testes
 
 ```bash
-cd agencia && mvn test        # 151 testes
+cd agencia && mvn test        # 209 testes
 cd frontend && npm test       # 17 testes (runner do Node, sem dependencia nova)
-cd app_mobile && flutter test # 47 testes (unidade + widget)
+cd app_mobile && flutter test # 49 testes (unidade + widget)
 ```
 
 | Suíte | Testes | O que cobre |
 |---|---|---|
 | `RelogioVetorialTest` | 21 | as 3 regras, comparação de vetores, concorrência (100 threads), restauração |
 | `ParticionadorTest` | 5 | `id % 3`, fronteiras, entradas inválidas |
-| `ContaTest` | 8 | invariantes de saldo, `BigDecimal`, concorrência (100 threads em depósito e saque) |
+| `ContaTest` | 14 | invariantes de saldo, `BigDecimal`, concorrência, reserva (reservar, efetivar, liberar) |
 | `ContaServiceTest` | 22 | casos de uso + relógio aplicado + histórico + sincronização offline |
 | `TransferenciaServiceTest` | 17 | local, publicação entre agências, broker fora do ar, idempotência |
 | `ConsumidorDeCreditosTest` | 6 | regra 3 no consumo, conta inexistente, partição errada |
 | `ExtratoConsolidadoServiceTest` | 5 | soma local + remota, agência fora do ar, `consistente: false` |
-| `ContaRepositorioTest` | 5 | persistência em memória + mutação visível sem `inserir` |
+| `EstadoDuravelTest` | 8 | gravação atômica, estado relido por outro processo, arquivo antigo tolerado |
+| `ParticipanteTest` | 21 | voto e reserva, promessa em disco antes do SIM, idempotência, dúvida, bloqueio, dona da transação |
+| `CoordenadorTest` | 13 | 3 participantes reais em rede em memória: COMMIT, ABORT, timeout, reentrega, aborto presumido, troca de líder |
+| `ProtocoloControllerTest` | 4 | rotas `/2pc/*` e visão de `/2pc/transacoes` |
+| `TransferenciaControllerTest` | 7 | 2PC na líder, encaminhamento, líder fora (503), modo `MENSAGERIA` |
 | `RegistroDeEventosTest` | 5 | formato `.jsonl` + maior carimbo do arquivo |
 | `JwtServiceTest` | 3 | algoritmo HS256 fixo, claims, token de outro emissor |
 | `ContaControllerTest` | 13 | rotas, códigos HTTP, validação, `vetorAtual` e o 409 da sincronização |
-| `ServicoBullyTest` | 17 | eleição, coordenador, convergência das 3, heartbeat, failover, mensagem inválida |
+| `ServicoBullyTest` | 19 | eleição, coordenador, convergência das 3, heartbeat, failover, reanúncio que desfaz duas líderes |
 | `BullyControllerTest` | 5 | rotas do Bully e quem pode chamá-las |
 | `HistoricoLiderancaTest` | 4 | linha do tempo de líderes, troca × reafirmação |
 | `MesclarLogsTest` | 3 | pares concorrentes e causais (Sprint 2) |
-| `AutenticacaoTest` | 12 | os 3 cenários da Parte F + login + rota interna + bypass do token de serviço |
+| `AutenticacaoTest` | 14 | os 3 cenários da Parte F + login + rota interna + bypass do token de serviço + `/2pc` sem token |
 
 A maioria roda **sem subir o Spring** (modelo, serviços, repositórios e ferramentas) e
 termina em menos de um segundo. Só os `*ControllerTest` e `AutenticacaoTest` levantam o
@@ -289,16 +333,19 @@ e 503. É o teste que impede o `3` literal de voltar para o JavaScript.
 
 ## Limitação conhecida (intencional)
 
-Se a agência de destino cair no meio de uma transferência entre agências, o débito
-**já aplicado não é revertido**. A resposta é **502** dizendo isso explicitamente, e o
-evento `TRANSFERENCIA_FALHOU` é registrado com o saldo pós-débito.
+**Sprints 1 e 2:** se o destino falhasse no meio de uma transferência entre agências, o
+débito já aplicado não era revertido (RESPOSTAS 8.3.2). O 2PC do Sprint 4 resolve isso. O
+caminho antigo segue disponível com `"protocolo":"MENSAGERIA"`, e ainda perde dinheiro com
+destino inexistente (`evidencias/sprint4/comparacao-sprint2.png`).
 
-Isso é deliberado: é o problema que o **Sprint 4** resolve com transações distribuídas
-(2PC ou Saga). Ver `RESPOSTAS.md`, questão 8.3.2.
+**Sprint 4 — o bloqueio do 2PC:** se a líder cair depois de os participantes votarem SIM,
+o valor fica **reservado** até ela voltar: os participantes não podem decidir sozinhos.
+Resolver exigiria outro protocolo (3PC, Paxos Commit) e está fora do escopo. Ver
+`RESPOSTAS.md`, cenário 5 e 8.7.4.
 
 ---
 
 ## Documentos
 
 - `RESPOSTAS.md` — todas as questões do roteiro, decisões de design e declaração de uso de IA
-- `evidencias/sprint1/`, `sprint2/`, `sprint3/` — prints das execuções, indexados no `RESPOSTAS.md`
+- `evidencias/sprint1/` a `sprint4/` — prints das execuções, indexados no `RESPOSTAS.md`
