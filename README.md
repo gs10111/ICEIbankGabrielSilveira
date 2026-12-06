@@ -37,6 +37,7 @@ Aluno: **gabriel silveira** · RA 1466316 (OFFSET **16** → portas 4016/4017/40
 | Autenticação | JWT (jjwt) com filtro escrito à mão + BCrypt |
 | Persistência | arquivo JSON por agência, gravação atômica (temporário + fsync + rename) num volume Docker |
 | Transações | Two-Phase Commit: a líder do Bully coordena, as agências das contas participam |
+| Nuvem local | LocalStack 2026.11.2: SNS → SQS → Lambda (Node 22) → S3 + DynamoDB; API Gateway → Lambda de consulta |
 | Mensageria | RabbitMQ (CloudAMQP) via Spring AMQP — exchange *topic*, uma fila por agência |
 | Log de eventos | arquivo `.jsonl`, uma linha JSON por evento |
 
@@ -103,6 +104,19 @@ docker compose up -d agencia-2                                   # desarmar
 
 Pontos: `participante-apos-votar`, `participante-antes-de-aplicar`,
 `coordenador-antes-de-decidir`, `coordenador-apos-decidir`.
+
+**Nuvem local (Parte F).** Com `LOCALSTACK_AUTH_TOKEN` e `SNS_TOPIC_ARN` no `.env`:
+
+```bash
+serverless/empacotar.sh                              # zips das duas Lambdas
+docker compose --profile nuvem up -d --build         # + LocalStack em 127.0.0.1:4566
+docker compose exec localstack sh /scripts/init.sh   # recursos (a cada subida do LocalStack)
+curl -H "Authorization: Bearer $JWT" \
+  http://localhost:4566/_aws/execute-api/iceibank/prod/comprovantes/<txId>
+```
+
+Cada decisão do 2PC entra numa **caixa de saída** (outbox) gravada junto com ela e é publicada no SNS
+quando a nuvem estiver pronta; a transferência nunca espera a nuvem.
 
 Três detalhes que a containerização exigiu, e só três:
 
@@ -274,6 +288,11 @@ Tudo tem default de desenvolvimento no `application.yml` e é sobrescrito por am
 | `DPC_TIMEOUT_ENCAMINHAMENTO_MS` | `15000` | quanto a agência espera a líder coordenar um pedido encaminhado |
 | `FALHA_2PC` | *(vazio)* | ponto de queda injetada (no compose: `FALHA_2PC_0/1/2`) |
 | `DPC_ATIVO` | `true` | `false` desliga a reentrega e a consulta periódicas (usado nos testes) |
+| `SNS_TOPIC_ARN` | *(vazio)* | tópico dos comprovantes; vazio desliga a nuvem |
+| `AWS_ENDPOINT_URL` | *(vazio)* | endpoint da AWS (`http://localstack:4566` no compose) |
+| `AWS_REGION` | `us-east-1` | região do cliente SNS |
+| `NUVEM_TIMEOUT_MS` | `2000` | prazo de cada chamada ao SNS |
+| `LOCALSTACK_AUTH_TOKEN` | *(sem default)* | token do LocalStack, só no `.env` |
 | `RABBITMQ_URL` | *(sem default)* | **obrigatória** — URL AMQP do broker. Sem ela a agência não sobe |
 | `RABBITMQ_EXCHANGE` | `iceibank.eventos` | nome da exchange |
 | `BULLY_INTERVALO_MS` | `3000` | intervalo do heartbeat que confere se a líder está viva |
@@ -288,9 +307,10 @@ O **mesmo jar** roda como as três agências sem recompilar; o `docker-compose` 
 ## Testes
 
 ```bash
-cd agencia && mvn test        # 209 testes
+cd agencia && mvn test        # 225 testes
 cd frontend && npm test       # 17 testes (runner do Node, sem dependencia nova)
 cd app_mobile && flutter test # 49 testes (unidade + widget)
+cd serverless && npm test     # 15 testes das duas Lambdas (S3 e DynamoDB simulados)
 ```
 
 | Suíte | Testes | O que cobre |
@@ -304,7 +324,8 @@ cd app_mobile && flutter test # 49 testes (unidade + widget)
 | `ExtratoConsolidadoServiceTest` | 5 | soma local + remota, agência fora do ar, `consistente: false` |
 | `EstadoDuravelTest` | 8 | gravação atômica, estado relido por outro processo, arquivo antigo tolerado |
 | `ParticipanteTest` | 21 | voto e reserva, promessa em disco antes do SIM, idempotência, dúvida, bloqueio, dona da transação |
-| `CoordenadorTest` | 13 | 3 participantes reais em rede em memória: COMMIT, ABORT, timeout, reentrega, aborto presumido, troca de líder |
+| `EventosNuvemTest` | 6 | evento publicado, falha sem propagar, nuvem desligada, tópico sem inscrição |
+| `CoordenadorTest` | 21 | 3 participantes reais em rede em memória: COMMIT, ABORT, timeout, reentrega, aborto presumido, troca de líder, caixa de saída (outbox) |
 | `ProtocoloControllerTest` | 4 | rotas `/2pc/*` e visão de `/2pc/transacoes` |
 | `TransferenciaControllerTest` | 7 | 2PC na líder, encaminhamento, líder fora (503), modo `MENSAGERIA` |
 | `RegistroDeEventosTest` | 5 | formato `.jsonl` + maior carimbo do arquivo |

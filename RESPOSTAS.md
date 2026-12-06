@@ -923,7 +923,7 @@ agências. São perguntas diferentes, e numa partição de rede as respostas pod
 próprio: `c0db81e`.
 
 
-# Sprint 4 — Nuvem (U5): persistência, containers e Two-Phase Commit
+# Sprint 4 — Nuvem (U5): persistência, containers, Two-Phase Commit e LocalStack
 
 Backend em Java/Spring, como nos sprints anteriores. Os prints saíram da execução de **06/12/2026**,
 com as 3 agências, o broker e o frontend em containers (`docker compose`), no mesmo host.
@@ -1452,6 +1452,198 @@ de relógio entre hosts pode até inverter a ordem. O mesmo vale para o `2pc-com
 `2PC_DECISAO_COMMIT [27, 31, 54]` domina os dois `2PC_VOTO_SIM` (`[26, 26, 50]` e `[22, 30, 51]`), o que
 prova que a decisão foi tomada **depois** de os dois votos chegarem.
 
+## Parte F — Nuvem local com LocalStack (10.7)
+
+![LocalStack 2026.11.2 no ar: serviços usados e as duas Lambdas ativas](evidencias/sprint4/localstack-saude.png)
+
+![Comprovantes de um COMMIT e de um ABORT no S3 e no DynamoDB](evidencias/sprint4/comprovante-s3-dynamo.png)
+
+![Consulta pela API: 200 para a dona, 401 sem token, 404 para outra conta e para txId inexistente](evidencias/sprint4/api-comprovante.png)
+
+![Transferência com o LocalStack parado: conclui, e o comprovante não existe depois](evidencias/sprint4/nuvem-fora-do-ar.png)
+
+**Como rodar**
+
+```bash
+serverless/empacotar.sh                          # gera serverless/build/*.zip
+docker compose --profile nuvem up -d --build     # agências + LocalStack (127.0.0.1:4566)
+docker compose exec localstack sh /scripts/init.sh   # a cada vez que o LocalStack subir
+```
+
+O `.env` precisa de `LOCALSTACK_AUTH_TOKEN` e de `SNS_TOPIC_ARN` (modelo no `.env.example`). Sem
+`SNS_TOPIC_ARN`, a nuvem fica desligada e nada das Partes A a E muda.
+
+**O caminho:** a coordenadora grava a decisão, e o `EventosNuvem` (Java, AWS SDK v2) publica no
+tópico SNS `iceibank-transferencias-concluidas`. O tópico entrega na fila SQS `comprovantes`, que
+aciona a Lambda `gerar-comprovante`. Ela grava `comprovantes/<txId>.json` no S3 e um índice no
+DynamoDB. A Lambda `consultar-comprovante` fica atrás do API Gateway, em
+`GET /comprovantes/{txId}`.
+
+**Decisões que diferem do roteiro:**
+
+- **As Lambdas são em Node.js 22, não em Java.** O roteiro permite as três linguagens. O runtime Node
+  da Lambda já traz o SDK v3, então o `.zip` tem só o `index.mjs`. Uma Lambda Java levaria um jar com o
+  SDK e teria partida a frio de segundos. Os testes rodam com `node --test` e simulam o S3 e o DynamoDB
+  (15 testes em `serverless/test/`).
+- **A consulta exige o JWT da agência.** Na primeira versão, quem tivesse o txId lia origem, destino e
+  valor; uma revisão de segurança apontou o problema. A `consultar-comprovante` agora confere o JWT
+  HS256 com o mesmo segredo das agências: algoritmo fixo, comparação em tempo constante e expiração. Ela
+  só devolve o comprovante para a conta de origem ou de destino. Para qualquer outra conta, responde 404,
+  igual a um txId inexistente, para não confirmar que a transação existe. Só essa função recebe o
+  `JWT_SEGREDO`.
+- **O LocalStack só escuta em `127.0.0.1`, e a imagem tem versão fixa (`2026.11.2`).** Com o
+  `docker.sock` montado, quem alcançasse a porta 4566 poderia criar Lambdas, que são containers com
+  acesso ao Docker do host.
+- **O publicador não tenta de novo** (`maxAttempts(1)`, timeout de 2 s). Quem tenta de novo é o
+  outbox (abaixo). Uma nova tentativa dentro da própria chamada só atrasaria a thread.
+
+**Segredos:** `LOCALSTACK_AUTH_TOKEN`, `TOKEN_INTERNO` e `JWT_SEGREDO` vêm do `.env`, que está no
+`.gitignore`. O `.env.example` traz só marcadores. As credenciais AWS das agências são `test`/`test`, o
+valor que o LocalStack aceita; numa conta real, viriam de um papel IAM e não de variável.
+
+**Regressão:** repeti os cenários 2 e 3 da Parte D com `SNS_TOPIC_ARN` ativo. Os dois terminaram com
+`2PC_RESOLVIDA_POR_CONSULTA` e `2PC_ABORT_APLICADO`, soma 3700,00 e reservas 0,00. O cenário 3 mostrou
+a lacuna que o outbox fecha: o ABORT presumido nunca era publicado.
+
+### 10.7.1 — Onde a `gerar-comprovante` é idempotente? Quando a mesma mensagem chega duas vezes?
+
+Em `serverless/gerar-comprovante/index.mjs`, o `PutCommand` do índice leva
+`ConditionExpression: 'attribute_not_exists(txId)'`. Uma segunda gravação com o mesmo txId falha com
+`ConditionalCheckFailedException`, que a função trata como sucesso. O objeto no S3 tem chave
+determinística (`comprovantes/<txId>.json`), então uma reentrega sobrescreve o mesmo objeto em vez de
+criar outro. O teste `a mesma mensagem entregue de novo nao conta como falha` cobre isso.
+
+Ficou uma imperfeição: a sobrescrita troca o `emitidoEm` do S3, e o DynamoDB guarda o primeiro. Para
+eliminar, bastaria gravar no S3 com `IfNoneMatch: '*'`.
+
+Três cenários concretos de duplicata neste projeto:
+
+- **O outbox publica, o SNS aceita, e a coordenadora cai antes de marcar `comprovantePublicado`.** Na
+  volta, o evento sai de novo. É o preço do "pelo menos uma vez" do outbox.
+- **A Lambda grava no S3 e falha no DynamoDB.** A mensagem volta para a fila (`batchItemFailures`), e
+  na segunda vez o S3 é regravado.
+- **A Lambda demora mais que o *visibility timeout* da fila.** O SQS entrega a mesma mensagem a outra
+  execução enquanto a primeira ainda roda.
+
+### 10.7.2 — Por que `batchItemFailures` em vez de lançar exceção?
+
+Uma exceção devolve **o lote inteiro** à fila. As mensagens que já tinham sido processadas seriam
+reprocessadas, gerando duplicatas, e uma mensagem com defeito permanente (um JSON inválido) faria o lote
+todo falhar a cada tentativa. As boas ficariam presas atrás dela até o lote ir para uma *dead-letter
+queue*, se houver uma.
+
+Com `batchItemFailures` e `ReportBatchItemFailures` no *event source mapping*, só os `messageId` listados
+voltam. O teste `so a mensagem que falhou volta para a fila` usa um lote de três: uma boa, uma em que o
+S3 falha e uma que nem é JSON. A resposta é `[{m2}, {m3}]`, e a boa foi indexada uma vez.
+
+### 10.7.3 — Coordenadora cai entre gravar a decisão e publicar: é aceitável? E o outbox?
+
+Para um banco, não. O comprovante é o que o cliente usa para saber o resultado real (8.7.3), e ele
+some justamente nos casos de falha, quando é mais necessário. O print `nuvem-fora-do-ar.png` mostra a
+mesma perda por outro motivo: com o LocalStack parado, a publicação falhou
+(`NUVEM_PUBLICACAO_FALHOU {erro=SdkClientException}`), ninguém tentou de novo, e o comprovante deu 404
+depois que a nuvem voltou.
+
+O padrão outbox resolve isso e é a funcionalidade adicional deste sprint (seção seguinte). O evento é
+gravado **na mesma escrita atômica** que a decisão. Um processo separado o publica e só o marca como
+enviado depois de o SNS aceitar.
+
+### 10.7.4 — Coordenação em container, comprovante em serverless
+
+| | Coordenação 2PC (container) | Comprovante (Lambda) |
+|---|---|---|
+| **Estado** | Tem estado e precisa dele: votos e decisões no volume, sobrevivendo ao restart | Sem estado próprio; o estado fica no S3 e no DynamoDB |
+| **Escala** | Uma líder por vez, por desenho (Bully); escalar exige particionar ou replicar o log | Escala sozinha com a fila, até o limite de concorrência |
+| **Custo** | Paga o container ligado 24 h, mesmo parado | Paga por execução; zero quando não há transferência |
+| **Partida** | A JVM sobe uma vez (~6 s) e fica quente | Partida a frio a cada novo ambiente: no LocalStack, a primeira execução levou ~8 s (`decididaEm` às `22:33:03`, `emitidoEm` às `22:33:11`) |
+| **Tempo de vida** | Indeterminado: timers de reentrega e de dúvida rodam sempre | Limitado (até 15 min na AWS), e a função só existe enquanto trata um evento |
+
+O 2PC seria uma má ideia em Lambda pelos mesmos motivos:
+
+- **Disco local efêmero.** O participante e a coordenadora dependem de lembrar votos e decisões, e o
+  `/tmp` de uma Lambda some com o ambiente.
+- **Ninguém para insistir depois.** A reentrega e a consulta de quem está em dúvida são tarefas
+  periódicas que sobrevivem a falhas, e uma função que termina não insiste depois.
+- **Partida a frio no caminho dos votos.** Uma Lambda fria estouraria o timeout de 2 s e viraria NAO.
+- **Concorrência sem coordenação.** Duas execuções paralelas poderiam coordenar o mesmo txId.
+
+Daria para usar serverless com o estado inteiro num banco externo e uma máquina de estados (Step
+Functions), mas aí o "banco externo" passaria a ser a coordenadora de verdade.
+
+### 10.7.5 — Uma diferença que só a AWS real mostraria
+
+**Permissões.** O LocalStack não aplica IAM por padrão, e este projeto se apoia nisso sem perceber.
+O `lambda-role` do `init.sh` tem só a política de confiança, sem permissão nenhuma. Na AWS, a
+`gerar-comprovante` levaria `AccessDenied` no `PutObject` e no `PutItem`. Pior: a inscrição
+SNS → SQS **não tem política de acesso na fila** (`sqs:SendMessage` para o principal do SNS com
+`aws:SourceArn` do tópico). Na AWS real, o SNS aceita o `Publish` e **descarta a entrega
+silenciosamente**: as agências registrariam `NUVEM_EVENTO_PUBLICADO` e nenhum comprovante apareceria.
+É o mesmo sintoma do tópico sem inscrição que o outbox passou a detectar, mas a causa seria outra e não
+seria detectada.
+
+Outras diferenças: o endereço do API Gateway (`/_aws/execute-api/...` aqui,
+`https://<id>.execute-api.<região>.amazonaws.com` lá), os limites de concorrência e de vazão do SNS e
+do SQS por conta, a partida a frio real, e o **custo**, que no LocalStack é zero. Na AWS, um
+`ListSubscriptionsByTopic` a cada 3 s por agência sai de graça no nível gratuito, mas aparece na
+fatura em escala.
+
+## Funcionalidade adicional do Sprint 4 — padrão outbox
+
+![O comprovante espera na caixa de saída enquanto a nuvem está fora e sai quando ela volta](evidencias/sprint4/outbox.png)
+
+Opção da seção 2.1: **padrão outbox**, para nenhum comprovante se perder se a coordenadora cair entre
+decidir e publicar (10.7.3). Commit próprio: `2b35c08`.
+
+**Como funciona:**
+
+1. **A decisão já nasce na caixa de saída.** `Coordenacao` ganhou `comprovantePublicado`, que vale
+   `false` na mesma escrita atômica (temporário, fsync e rename) que grava `DECIDIDA`. Não existe
+   instante em que a decisão esteja no disco e o evento não esteja. O aborto presumido de `recuperar()`
+   entra na caixa do mesmo jeito.
+2. **Uma tarefa periódica esvazia a caixa** (`Coordenador.publicarComprovantesPendentes`, a cada
+   `DPC_INTERVALO_MS`). Para cada decisão pendente, publica no SNS. **Só depois de o SNS aceitar**, marca
+   `comprovantePublicado = true` (outra escrita atômica). Se a publicação falha, o item fica para o
+   próximo ciclo.
+3. **Pelo menos uma vez.** Entre publicar e marcar há uma janela, e uma queda ali faz o evento sair de
+   novo. Isso não é problema porque a `gerar-comprovante` já é idempotente (10.7.1). O outbox troca
+   "talvez nunca" por "pelo menos uma vez", e a idempotência do consumidor transforma isso em "uma vez"
+   no efeito.
+
+**Um defeito que só apareceu ao vivo:** na primeira demonstração, o evento foi publicado e o comprovante
+nunca apareceu. Os logs do LocalStack mostraram a ordem: `sns.CreateTopic` às 22:46:43.70,
+**`sns.Publish` às 22:46:44.08**, `sns.Subscribe` às 22:46:47.19. O `init.sh` tinha criado o tópico, o
+outbox publicou com sucesso, e só três segundos depois a fila foi inscrita. Um tópico sem inscritos
+aceita o `Publish` e descarta a mensagem, e o outbox marcou como publicado algo que ninguém recebeu.
+
+Correção: antes de esvaziar a caixa, o publicador confere `ListSubscriptionsByTopic`. Com zero
+inscrições, registra `NUVEM_TOPICO_SEM_INSCRICAO` e não publica nada. No print, essa linha aparece
+durante o `init.sh`, e o `NUVEM_EVENTO_PUBLICADO` vem depois. Também mudei o `init.sh` para criar a fila
+antes do tópico.
+
+**O que o print mostra:** com o LocalStack parado, a transferência conclui (COMMIT), `transacoes.js`
+mostra `comprovante=na caixa de saida`, e a agência registra `NUVEM_INDISPONIVEL`. O LocalStack volta e
+o `init.sh` roda. O outbox espera a inscrição, publica, a Lambda gera o comprovante, e a API devolve 200
+com ele. No `transacoes.js`, a coordenação passa a `comprovante=publicado`. Compare com
+`nuvem-fora-do-ar.png`, feito antes do outbox: o mesmo roteiro terminava em 404.
+
+**Testes:** 8 na classe `CaixaDeSaida` do `CoordenadorTest`:
+
+- decisão entra na caixa e é publicada;
+- não republica o que já saiu;
+- nuvem fora do ar deixa o item pendente;
+- queda entre decidir e publicar;
+- aborto presumido publicado;
+- transação ainda na fase 1 não publica;
+- nuvem desligada;
+- tópico sem inscrição.
+
+Mais 2 testes de prontidão no `EventosNuvemTest`.
+
+**Limites:** a caixa só cresce, como o resto do estado (9.3.1). O item publicado poderia sair junto com
+a limpeza das coordenações `CONCLUIDA`. Também existe um custo na primeira subida com a nuvem ligada:
+todas as decisões antigas estão pendentes e saem de uma vez. Nesta execução foram 28, o que é
+desejável aqui, mas numa base grande pediria publicação em lotes limitados por ciclo.
+
 ## Índice de evidências do Sprint 4
 
 | Print | O que prova |
@@ -1469,6 +1661,11 @@ prova que a decisão foi tomada **depois** de os dois votos chegarem.
 | `bloqueio.png` | Cenário 5: reserva presa, saque recusado, `transacoes.js` durante o bloqueio, fim do bloqueio |
 | `transacoes-js.png` | Saída completa de `transacoes.js` depois de uma transferência |
 | `troca-de-lider.png` | 8.7.4: a nova líder recebe a repetição e não toma a transação da antiga |
+| `localstack-saude.png` | LocalStack 2026.11.2, os 7 serviços usados `running`, as duas Lambdas `Active`, a fila ligada à `gerar-comprovante` |
+| `comprovante-s3-dynamo.png` | Um COMMIT e um ABORT: os dois `NUVEM_EVENTO_PUBLICADO`, os objetos no S3 e os itens no DynamoDB |
+| `api-comprovante.png` | `GET /comprovantes/{txId}` pelo API Gateway: 200 para a dona, 401 sem token, 404 para outra conta e para txId inexistente |
+| `nuvem-fora-do-ar.png` | LocalStack parado: COMMIT normal, `NUVEM_PUBLICACAO_FALHOU` depois de `2PC_CONCLUIDA`, e 404 quando a nuvem volta |
+| `outbox.png` | Funcionalidade adicional: comprovante na caixa de saída, `NUVEM_TOPICO_SEM_INSCRICAO` durante o `init.sh`, 200 depois |
 
 
 
