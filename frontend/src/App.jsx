@@ -98,7 +98,7 @@ export default function App() {
     try {
       const recibo = await api.transferir(agenciaEntrada, { ...ordem, valor }, chave)
       sucesso(recibo.reenvio ? 'Reenvio detectado (idempotência)' : 'Transferência concluída',
-        `${recibo.mensagem} Saldo da origem: R$ ${recibo.saldoOrigem}` +
+        recibo.mensagem + (recibo.saldoOrigem != null ? ` Saldo da origem: R$ ${recibo.saldoOrigem}` : '') +
         (recibo.reenvio ? ' — a operação NÃO foi aplicada de novo.' : ''))
       await recarregar()
     } catch (erro) {

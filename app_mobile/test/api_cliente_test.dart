@@ -143,6 +143,56 @@ void main() {
     expect(chave, 'chave-1');
   });
 
+  test('2PC: COMMIT ainda sem a confirmacao da origem chega sem saldoOrigem e nao quebra', () async {
+    final api = ApiCliente(
+      malha,
+      cliente: MockClient(
+        (r) async => http.Response(
+          jsonEncode({
+            'resultado': 'COMMIT',
+            'mensagem': 'Transferencia confirmada (COMMIT gravado)',
+            'saldoOrigem': null,
+            'pendentesDeConfirmacao': [0],
+          }),
+          200,
+        ),
+      ),
+    );
+
+    final recibo = await api.transferir(0, 1, 1000, 'chave-2');
+
+    expect(recibo.mensagem, contains('COMMIT'));
+    expect(recibo.saldoOrigemCentavos, isNull);
+  });
+
+  test('2PC: ABORT chega como 422 e vira ErroApi com o motivo', () async {
+    final api = ApiCliente(
+      malha,
+      cliente: MockClient(
+        (r) async => http.Response(
+          jsonEncode({
+            'resultado': 'ABORT',
+            'erro': 'Transferencia abortada pelo 2PC: saldo insuficiente',
+          }),
+          422,
+        ),
+      ),
+    );
+
+    await expectLater(
+      api.transferir(0, 1, 1000, 'chave-3'),
+      throwsA(
+        isA<ErroApi>()
+            .having((e) => e.status, 'status', 422)
+            .having(
+              (e) => e.mensagem,
+              'mensagem',
+              contains('saldo insuficiente'),
+            ),
+      ),
+    );
+  });
+
   group('dinheiro em centavos', () {
     test('formata no padrao brasileiro', () {
       expect(formatarReais(123456789), r'R$ 1.234.567,89');

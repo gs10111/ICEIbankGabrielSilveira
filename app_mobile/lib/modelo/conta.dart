@@ -61,7 +61,7 @@ class Sessao {
 
 class Recibo {
   final String mensagem;
-  final int saldoOrigemCentavos;
+  final int? saldoOrigemCentavos;
 
   const Recibo(this.mensagem, this.saldoOrigemCentavos);
 }

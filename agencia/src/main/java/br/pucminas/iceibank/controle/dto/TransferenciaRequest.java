@@ -9,5 +9,6 @@ public record TransferenciaRequest(
         String chaveIdempotencia,
         @NotNull(message = "idOrigem e obrigatorio") Integer idOrigem,
         @NotNull(message = "idDestino e obrigatorio") Integer idDestino,
-        @NotNull(message = "valor e obrigatorio") @Positive(message = "valor deve ser positivo") BigDecimal valor) {
+        @NotNull(message = "valor e obrigatorio") @Positive(message = "valor deve ser positivo") BigDecimal valor,
+        String protocolo) {
 }

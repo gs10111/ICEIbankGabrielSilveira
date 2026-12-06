@@ -107,7 +107,7 @@ class ApiCliente {
     );
     return Recibo(
       corpo['mensagem'] as String,
-      centavosDe(corpo['saldoOrigem']),
+      corpo['saldoOrigem'] == null ? null : centavosDe(corpo['saldoOrigem']),
     );
   }
 
