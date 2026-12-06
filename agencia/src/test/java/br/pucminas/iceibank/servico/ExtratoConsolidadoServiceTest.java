@@ -1,9 +1,11 @@
 package br.pucminas.iceibank.servico;
 
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.modelo.conta.Conta;
 import br.pucminas.iceibank.modelo.particao.Particionador;
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import br.pucminas.iceibank.seguranca.SegurancaProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -18,6 +20,9 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ExtratoConsolidadoServiceTest {
+    @TempDir
+    Path pasta;
+
     private static final int ID_AGENCIA = 0;
 
     private static final AgenciaProperties PROPRIEDADES = new AgenciaProperties(
@@ -28,13 +33,13 @@ class ExtratoConsolidadoServiceTest {
     private static final SegurancaProperties SEGURANCA = new SegurancaProperties(
             "segredo-de-teste-com-mais-de-32-caracteres", 900, "token-entre-agencias-de-teste");
 
-    private ContaRepositorio repositorio;
+    private EstadoDuravel repositorio;
     private AgenciaRemotaFalsa agenciaRemota;
     private ExtratoConsolidadoService servico;
 
     @BeforeEach
     void montar() {
-        repositorio = new ContaRepositorio();
+        repositorio = new EstadoDuravel(pasta.resolve("estado.json"));
         agenciaRemota = new AgenciaRemotaFalsa();
         servico = new ExtratoConsolidadoService(PROPRIEDADES, new Particionador(3), repositorio, agenciaRemota);
 

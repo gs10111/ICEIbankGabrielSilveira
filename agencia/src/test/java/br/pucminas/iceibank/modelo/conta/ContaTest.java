@@ -133,4 +133,64 @@ class ContaTest {
                 .isEqualByComparingTo("0.00");
     }
 
+
+    @Test
+    @DisplayName("reservar trava o valor: o saldo nao muda, mas o disponivel cai")
+    void reservarTravaOValor() {
+        conta.reservar(new BigDecimal("30.00"));
+
+        assertThat(conta.saldo()).isEqualByComparingTo("100.00");
+        assertThat(conta.reservado()).isEqualByComparingTo("30.00");
+        assertThat(conta.disponivel()).isEqualByComparingTo("70.00");
+    }
+
+    @Test
+    @DisplayName("reservar mais do que o disponivel e recusado e nao reserva nada")
+    void reservaAlemDoDisponivelEhRecusada() {
+        conta.reservar(new BigDecimal("80.00"));
+
+        assertThrows(SaldoInsuficienteException.class, () -> conta.reservar(new BigDecimal("30.00")));
+        assertThat(conta.reservado()).isEqualByComparingTo("80.00");
+    }
+
+    @Test
+    @DisplayName("saque respeita o disponivel: dinheiro reservado nao pode ser sacado")
+    void saqueNaoAlcancaODinheiroReservado() {
+        conta.reservar(new BigDecimal("80.00"));
+
+        assertThrows(SaldoInsuficienteException.class, () -> conta.sacar(new BigDecimal("30.00")));
+        assertThat(conta.saldo()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    @DisplayName("efetivar a reserva debita o saldo e consome a reserva")
+    void efetivarReservaDebita() {
+        conta.reservar(new BigDecimal("30.00"));
+
+        conta.efetivarReserva(new BigDecimal("30.00"));
+
+        assertThat(conta.saldo()).isEqualByComparingTo("70.00");
+        assertThat(conta.reservado()).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    @DisplayName("liberar a reserva devolve o disponivel sem mexer no saldo")
+    void liberarReservaDevolveODisponivel() {
+        conta.reservar(new BigDecimal("30.00"));
+
+        conta.liberarReserva(new BigDecimal("30.00"));
+
+        assertThat(conta.saldo()).isEqualByComparingTo("100.00");
+        assertThat(conta.disponivel()).isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    @DisplayName("liberar mais do que esta reservado e erro de programa, nao de cliente")
+    void liberarAlemDoReservadoEhErro() {
+        conta.reservar(new BigDecimal("10.00"));
+
+        assertThrows(IllegalStateException.class, () -> conta.liberarReserva(new BigDecimal("20.00")));
+        assertThrows(IllegalStateException.class, () -> conta.efetivarReserva(new BigDecimal("20.00")));
+        assertThat(conta.reservado()).isEqualByComparingTo("10.00");
+    }
 }

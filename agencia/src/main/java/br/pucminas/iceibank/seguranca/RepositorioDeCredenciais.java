@@ -1,27 +1,27 @@
 package br.pucminas.iceibank.seguranca;
 
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import java.util.Map;
-import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-
 @Component
 public class RepositorioDeCredenciais {
-    private final Map<Integer, Credencial> porConta = new ConcurrentHashMap<>();
+    private final EstadoDuravel estado;
     private final BCryptPasswordEncoder cifrador = new BCryptPasswordEncoder();
 
+    public RepositorioDeCredenciais(EstadoDuravel estado) {
+        this.estado = estado;
+    }
+
     public void cadastrar(int idConta, String senhaEmTextoPuro) {
-        porConta.put(idConta, new Credencial(idConta, cifrador.encode(senhaEmTextoPuro)));
+        estado.gravarCredencial(idConta, cifrador.encode(senhaEmTextoPuro));
     }
 
     public boolean senhaConfere(int idConta, String senhaEmTextoPuro) {
-        Optional<Credencial> credencial = Optional.ofNullable(porConta.get(idConta));
-        return credencial.filter(c -> cifrador.matches(senhaEmTextoPuro, c.senhaCifrada())).isPresent();
+        return estado.credencialDe(idConta).filter(cifrada -> cifrador.matches(senhaEmTextoPuro, cifrada)).isPresent();
     }
 
     public boolean temCredencial(int idConta) {
-        return porConta.containsKey(idConta);
+        return estado.credencialDe(idConta).isPresent();
     }
 }

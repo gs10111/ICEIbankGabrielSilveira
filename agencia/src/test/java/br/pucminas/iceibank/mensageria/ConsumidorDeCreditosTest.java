@@ -1,5 +1,7 @@
 package br.pucminas.iceibank.mensageria;
 
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.config.MensageriaProperties;
 import br.pucminas.iceibank.modelo.conta.Conta;
@@ -7,7 +9,7 @@ import br.pucminas.iceibank.modelo.evento.Evento;
 import br.pucminas.iceibank.modelo.particao.Particionador;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
 import br.pucminas.iceibank.modelo.relogio.RelogioVetorial;
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import br.pucminas.iceibank.repositorio.RegistroDeEventos;
 import br.pucminas.iceibank.repositorio.RegistroDeIdempotencia;
 import br.pucminas.iceibank.repositorio.RegistroDeMensagensProcessadas;
@@ -25,19 +27,22 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ConsumidorDeCreditosTest {
+    @TempDir
+    Path pasta;
+
     private static final AgenciaProperties AGENCIA_1 = new AgenciaProperties(
             1, 3,
             List.of("http://localhost:4016", "http://localhost:4017", "http://localhost:4018"),
             "target/dados-de-teste");
 
-    private ContaRepositorio repositorio;
+    private EstadoDuravel repositorio;
     private RegistroEmLista registro;
     private RelogioVetorial relogio;
     private ConsumidorDeCreditos consumidor;
 
     @BeforeEach
     void montarAgenciaUm() {
-        repositorio = new ContaRepositorio();
+        repositorio = new EstadoDuravel(pasta.resolve("estado.json"));
         registro = new RegistroEmLista();
         relogio = new RelogioVetorial(1, 3);
         TransferenciaService transferencias = new TransferenciaService(

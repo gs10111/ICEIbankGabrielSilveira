@@ -1,7 +1,7 @@
 agencia:
   id: 0
   total: 3
-  pasta-dados: target/dados-de-teste
+  pasta-dados: target/dados-de-teste/${random.uuid}
   urls:
     - http://localhost:4016
     - http://localhost:4017

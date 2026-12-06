@@ -157,7 +157,7 @@ class AutenticacaoTest {
         void semTokenDeServicoRecusa() throws Exception {
             mvc().perform(get("/contas/0/interno"))
                     .andExpect(status().isUnauthorized())
-                    .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("X-Agencia-Token")));
+                    .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("x-token-interno")));
         }
 
         @Test
@@ -168,7 +168,7 @@ class AutenticacaoTest {
                     .content("{\"id\":609,\"nomeAluno\":\"Joana\",\"saldoInicial\":10.00}"));
 
             mvc().perform(get("/contas/609/interno")
-                            .header("X-Agencia-Token", seguranca.tokenEntreAgencias()))
+                            .header("x-token-interno", seguranca.tokenEntreAgencias()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.saldo").value(10.00))
                     .andExpect(jsonPath("$.nomeAluno").value("Joana"));
@@ -178,12 +178,12 @@ class AutenticacaoTest {
         @DisplayName("o token de servico NAO abre uma rota de usuario")
         void tokenDeServicoNaoAbreRotaDeUsuario() throws Exception {
             mvc().perform(post("/contas")
-                            .header("X-Agencia-Token", seguranca.tokenEntreAgencias())
+                            .header("x-token-interno", seguranca.tokenEntreAgencias())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"id\":612,\"nomeAluno\":\"Intruso\",\"saldoInicial\":10.00}"))
                     .andExpect(status().isUnauthorized());
 
-            mvc().perform(get("/contas/0").header("X-Agencia-Token", seguranca.tokenEntreAgencias()))
+            mvc().perform(get("/contas/0").header("x-token-interno", seguranca.tokenEntreAgencias()))
                     .andExpect(status().isUnauthorized());
         }
 
@@ -195,9 +195,29 @@ class AutenticacaoTest {
                     .content("{\"id\":615,\"nomeAluno\":\"Nara\",\"saldoInicial\":40.00}"));
 
             mvc().perform(get("/contas/615/interno")
-                            .header("X-Agencia-Token", seguranca.tokenEntreAgencias()))
+                            .header("x-token-interno", seguranca.tokenEntreAgencias()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.saldo").value(40.00));
+        }
+            @Test
+        @DisplayName("as rotas do 2PC exigem o token interno: sem ele, 401")
+        void rotasDo2pcSemTokenInternoRecusam() throws Exception {
+            mvc().perform(get("/2pc/transacoes"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.erro").value(org.hamcrest.Matchers.containsString("x-token-interno")));
+            mvc().perform(post("/2pc/preparar").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isUnauthorized());
+            mvc().perform(post("/2pc/decidir").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("token interno errado ou JWT de usuario nao abrem as rotas do 2PC")
+        void tokenErradoOuJwtNaoAbrem2pc() throws Exception {
+            mvc().perform(get("/2pc/transacoes").header("x-token-interno", "chute"))
+                    .andExpect(status().isUnauthorized());
+            mvc().perform(get("/2pc/transacoes").header("Authorization", tokenValido()))
+                    .andExpect(status().isUnauthorized());
         }
     }
 }

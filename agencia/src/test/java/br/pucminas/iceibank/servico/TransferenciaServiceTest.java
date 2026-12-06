@@ -1,5 +1,7 @@
 package br.pucminas.iceibank.servico;
 
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.config.MensageriaProperties;
 import br.pucminas.iceibank.mensageria.CreditoRemoto;
@@ -14,7 +16,7 @@ import br.pucminas.iceibank.modelo.evento.Evento;
 import br.pucminas.iceibank.modelo.particao.Particionador;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
 import br.pucminas.iceibank.modelo.relogio.RelogioVetorial;
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import br.pucminas.iceibank.repositorio.RegistroDeIdempotencia;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +33,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class TransferenciaServiceTest {
+    @TempDir
+    Path pasta;
+
     private static final int ID_AGENCIA = 0;
 
     private static final AgenciaProperties PROPRIEDADES = new AgenciaProperties(
@@ -41,14 +46,14 @@ class TransferenciaServiceTest {
     private static final SegurancaProperties SEGURANCA = new SegurancaProperties(
             "segredo-de-teste-com-mais-de-32-caracteres", 900, "token-entre-agencias-de-teste");
 
-    private ContaRepositorio repositorio;
+    private EstadoDuravel repositorio;
     private RegistroEmLista registro;
     private PublicadorFalso publicador;
     private TransferenciaService servico;
 
     @BeforeEach
     void montar() {
-        repositorio = new ContaRepositorio();
+        repositorio = new EstadoDuravel(pasta.resolve("estado.json"));
         registro = new RegistroEmLista();
         publicador = new PublicadorFalso();
         servico = new TransferenciaService(PROPRIEDADES, new Particionador(3), repositorio,

@@ -1,5 +1,7 @@
 package br.pucminas.iceibank.servico;
 
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.repositorio.RegistroDeEventos;
 import br.pucminas.iceibank.modelo.conta.Conta;
@@ -12,7 +14,7 @@ import br.pucminas.iceibank.modelo.evento.Evento;
 import br.pucminas.iceibank.modelo.particao.Particionador;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
 import br.pucminas.iceibank.modelo.relogio.RelogioVetorial;
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ContaServiceTest {
+    @TempDir
+    Path pasta;
+
     private static final int ID_AGENCIA = 0;
 
     private static final AgenciaProperties PROPRIEDADES = new AgenciaProperties(
@@ -35,13 +40,13 @@ class ContaServiceTest {
             List.of("http://localhost:4016", "http://localhost:4017", "http://localhost:4018"),
             "target/dados-de-teste");
 
-    private ContaRepositorio repositorio;
+    private EstadoDuravel repositorio;
     private RegistroEmLista registro;
     private ContaService servico;
 
     @BeforeEach
     void montarServicoDaAgenciaZero() {
-        repositorio = new ContaRepositorio();
+        repositorio = new EstadoDuravel(pasta.resolve("estado.json"));
         registro = new RegistroEmLista();
         servico = new ContaService(
                 PROPRIEDADES, new Particionador(3), repositorio, new RelogioVetorial(ID_AGENCIA, 3), registro);

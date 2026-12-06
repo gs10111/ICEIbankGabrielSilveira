@@ -31,4 +31,4 @@ logging:
 seguranca:
   segredo-jwt: ${JWT_SEGREDO:iceibank-sprint1-segredo-de-desenvolvimento-trocar-em-producao}
   validade-em-segundos: ${JWT_VALIDADE:900}
-  token-entre-agencias: ${AGENCIA_TOKEN:token-interno-das-agencias-iceibank}
+  token-entre-agencias: ${TOKEN_INTERNO:}

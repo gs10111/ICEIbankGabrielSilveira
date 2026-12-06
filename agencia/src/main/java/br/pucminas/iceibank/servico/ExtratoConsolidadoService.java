@@ -1,6 +1,6 @@
 package br.pucminas.iceibank.servico;
 
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.modelo.conta.Conta;
 import br.pucminas.iceibank.modelo.particao.Particionador;
@@ -20,12 +20,12 @@ public class ExtratoConsolidadoService {
 
     private final int idAgencia;
     private final Particionador particionador;
-    private final ContaRepositorio repositorio;
+    private final EstadoDuravel repositorio;
     private final AgenciaRemota consultaRemota;
 
     public ExtratoConsolidadoService(AgenciaProperties propriedades,
                                      Particionador particionador,
-                                     ContaRepositorio repositorio,
+                                     EstadoDuravel repositorio,
                                      AgenciaRemota consultaRemota) {
         this.idAgencia = propriedades.id();
         this.particionador = particionador;

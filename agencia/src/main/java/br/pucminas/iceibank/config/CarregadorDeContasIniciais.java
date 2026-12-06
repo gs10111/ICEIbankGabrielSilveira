@@ -1,7 +1,6 @@
 package br.pucminas.iceibank.config;
 
 import br.pucminas.iceibank.servico.ContaService;
-import br.pucminas.iceibank.modelo.conta.ContaNaoPertenceAgenciaException;
 import br.pucminas.iceibank.seguranca.RepositorioDeCredenciais;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,15 +40,22 @@ public class CarregadorDeContasIniciais implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) {
         int criadas = 0;
+        int restauradas = 0;
         for (ContaInicial conta : DEMONSTRACAO) {
-            try {
-                contaService.abrir(conta.id(), conta.nome(), new BigDecimal(conta.saldo()));
-                credenciais.cadastrar(conta.id(), conta.senha());
-                criadas++;
-            } catch (ContaNaoPertenceAgenciaException ignorada) {
+            if (conta.id() % propriedades.total() != propriedades.id()) {
+                continue;
             }
+            if (contaService.existe(conta.id())) {
+                restauradas++;
+                continue;
+            }
+            contaService.abrir(conta.id(), conta.nome(), new BigDecimal(conta.saldo()));
+            credenciais.cadastrar(conta.id(), conta.senha());
+            criadas++;
         }
-        log.info("Agencia {} iniciada com {} conta(s) de demonstracao (particao: id % {} == {})",
-                propriedades.id(), criadas, propriedades.total(), propriedades.id());
+        log.info("Agencia {} iniciada: {} conta(s) de demonstracao criada(s), {} restaurada(s) do disco,"
+                        + " {} no total (particao: id % {} == {})",
+                propriedades.id(), criadas, restauradas, contaService.quantidadeDeContas(),
+                propriedades.total(), propriedades.id());
     }
 }

@@ -12,7 +12,7 @@ import br.pucminas.iceibank.modelo.conta.SaldoInsuficienteException;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
 import br.pucminas.iceibank.modelo.relogio.Relacao;
 import br.pucminas.iceibank.modelo.relogio.RelogioVetorial;
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import br.pucminas.iceibank.repositorio.RegistroDeEventos;
 import org.springframework.stereotype.Service;
 
@@ -24,32 +24,32 @@ import java.util.Map;
 public class ContaService {
     private final int idAgencia;
     private final Particionador particionador;
-    private final ContaRepositorio repositorio;
+    private final EstadoDuravel estado;
     private final RelogioVetorial relogio;
     private final RegistroDeEventos eventos;
 
     public ContaService(AgenciaProperties propriedades,
                         Particionador particionador,
-                        ContaRepositorio repositorio,
+                        EstadoDuravel estado,
                         RelogioVetorial relogio,
                         RegistroDeEventos eventos) {
         this.idAgencia = propriedades.id();
         this.particionador = particionador;
-        this.repositorio = repositorio;
+        this.estado = estado;
         this.relogio = relogio;
         this.eventos = eventos;
     }
 
     public Conta abrir(int id, String nome, BigDecimal saldoInicial) {
         exigirQueSejaDestaAgencia(id);
-        if (repositorio.existe(id)) {
+        if (estado.existe(id)) {
             throw new ContaJaExisteException("conta ja existe nesta agencia: " + id);
         }
 
         CarimboVetorial carimbo = relogio.eventoLocal();
 
         Conta conta = new Conta(id, nome, saldoInicial);
-        repositorio.inserir(conta);
+        estado.inserir(conta);
         eventos.registrar("CRIAR_CONTA", carimbo,
                 Map.of("id", id, "nomeAluno", nome, "saldoInicial", saldoInicial));
         return conta;
@@ -65,7 +65,7 @@ public class ContaService {
         Conta conta = buscarOuFalhar(id);
 
         CarimboVetorial carimbo = relogio.eventoLocal();
-        conta.depositar(valor);
+        estado.alterar(() -> conta.depositar(valor));
         eventos.registrar("DEPOSITO", carimbo,
                 Map.of("id", id, "valor", valor, "novoSaldo", conta.saldo()));
         return conta;
@@ -76,7 +76,7 @@ public class ContaService {
         Conta conta = buscarOuFalhar(id);
 
         CarimboVetorial carimbo = relogio.eventoLocal();
-        conta.sacar(valor);
+        estado.alterar(() -> conta.sacar(valor));
         eventos.registrar("SAQUE", carimbo,
                 Map.of("id", id, "valor", valor, "novoSaldo", conta.saldo()));
         return conta;
@@ -101,17 +101,19 @@ public class ContaService {
         if (valor == null || valor.signum() <= 0) {
             throw new ValorInvalidoException("valor deve ser positivo: " + valor);
         }
-        if ("SAQUE".equals(tipo) && conta.saldo().compareTo(valor) < 0) {
-            throw new SaldoInsuficienteException("saldo insuficiente: saldo=" + conta.saldo() + " valor=" + valor);
+        if ("SAQUE".equals(tipo) && conta.disponivel().compareTo(valor) < 0) {
+            throw new SaldoInsuficienteException("saldo insuficiente: disponivel=" + conta.disponivel() + " valor=" + valor);
         }
 
         CarimboVetorial carimbo = relogio.eventoLocalSeAindaFor(vetorConhecido)
                 .orElseThrow(() -> new ConflitoDeSincronizacaoException(vetorConhecido, relogio.valorAtual(), conta));
-        if ("DEPOSITO".equals(tipo)) {
-            conta.depositar(valor);
-        } else {
-            conta.sacar(valor);
-        }
+        estado.alterar(() -> {
+            if ("DEPOSITO".equals(tipo)) {
+                conta.depositar(valor);
+            } else {
+                conta.sacar(valor);
+            }
+        });
         eventos.registrar("SINCRONIZACAO_OFFLINE", carimbo,
                 Map.of("id", id, "tipo", tipo, "valor", valor, "novoSaldo", conta.saldo()));
         return conta;
@@ -130,8 +132,12 @@ public class ContaService {
         return idAgencia;
     }
 
+    public boolean existe(int id) {
+        return estado.existe(id);
+    }
+
     public int quantidadeDeContas() {
-        return repositorio.todas().size();
+        return estado.todas().size();
     }
 
     private void exigirQueSejaDestaAgencia(int id) {
@@ -143,7 +149,7 @@ public class ContaService {
     }
 
     private Conta buscarOuFalhar(int id) {
-        return repositorio.buscar(id)
+        return estado.buscar(id)
                 .orElseThrow(() -> new ContaNaoEncontradaException("conta nao encontrada nesta agencia: " + id));
     }
 }

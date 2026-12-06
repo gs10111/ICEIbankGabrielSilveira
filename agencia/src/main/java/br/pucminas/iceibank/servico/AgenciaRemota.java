@@ -2,6 +2,7 @@ package br.pucminas.iceibank.servico;
 
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
+import br.pucminas.iceibank.seguranca.FiltroJwt;
 import br.pucminas.iceibank.seguranca.SegurancaProperties;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ public class AgenciaRemota {
         String url = propriedades.urlDa(idAgencia) + "/contas/" + idConta + "/interno";
         try {
             return Optional.ofNullable(http.get().uri(url)
-                    .header("X-Agencia-Token", tokenEntreAgencias)
+                    .header(FiltroJwt.CABECALHO_TOKEN_INTERNO, tokenEntreAgencias)
                     .retrieve().body(ContaRemota.class));
         } catch (HttpClientErrorException.NotFound e) {
             return Optional.empty();

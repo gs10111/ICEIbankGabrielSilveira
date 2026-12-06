@@ -2,8 +2,14 @@
 set -e
 RAIZ="$(cd "$(dirname "$0")" && pwd)"
 
-if [ -z "${RABBITMQ_URL:-}" ] && [ -f "$RAIZ/.env.local" ]; then
-  set -a; . "$RAIZ/.env.local"; set +a
+for arquivo in "$RAIZ/.env.local" "$RAIZ/.env"; do
+  if [ -f "$arquivo" ]; then
+    set -a; . "$arquivo"; set +a
+  fi
+done
+if [ -z "${TOKEN_INTERNO:-}" ]; then
+  echo "ERRO: defina TOKEN_INTERNO (no .env da raiz): o segredo compartilhado entre as agencias." >&2
+  exit 1
 fi
 if [ -z "${RABBITMQ_URL:-}" ]; then
   echo "ERRO: defina RABBITMQ_URL (ou crie .env.local na raiz) com a URL AMQP do broker." >&2
@@ -18,7 +24,7 @@ cd "$RAIZ/agencia"
 
 for i in 0 1 2; do
   porta=$((4016 + i))
-  AGENCIA_ID=$i SERVER_PORT=$porta RABBITMQ_URL="$RABBITMQ_URL" \
+  AGENCIA_ID=$i SERVER_PORT=$porta RABBITMQ_URL="$RABBITMQ_URL" TOKEN_INTERNO="$TOKEN_INTERNO" \
       setsid java -jar target/iceibank-agencia-1.0.0.jar \
       > "/tmp/iceibank-agencia-$i.log" 2>&1 < /dev/null &
   echo "agencia $i  ->  http://localhost:$porta   (log: /tmp/iceibank-agencia-$i.log)"

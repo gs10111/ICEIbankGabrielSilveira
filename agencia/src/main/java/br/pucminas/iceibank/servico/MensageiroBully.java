@@ -3,6 +3,7 @@ package br.pucminas.iceibank.servico;
 import br.pucminas.iceibank.config.AgenciaProperties;
 import br.pucminas.iceibank.config.BullyProperties;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
+import br.pucminas.iceibank.seguranca.FiltroJwt;
 import br.pucminas.iceibank.seguranca.SegurancaProperties;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -48,7 +49,7 @@ public class MensageiroBully {
     private boolean postar(int destino, String caminho, Map<String, Object> corpo) {
         try {
             http.post().uri(agencias.urlDa(destino) + caminho)
-                    .header("X-Agencia-Token", tokenEntreAgencias)
+                    .header(FiltroJwt.CABECALHO_TOKEN_INTERNO, tokenEntreAgencias)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(corpo)
                     .retrieve().toBodilessEntity();

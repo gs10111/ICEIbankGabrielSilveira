@@ -42,7 +42,7 @@ class BullyControllerTest {
     }
 
     @Test
-    @DisplayName("POST /bully/eleicao sem X-Agencia-Token devolve 401")
+    @DisplayName("POST /bully/eleicao sem x-token-interno devolve 401")
     void eleicaoSemTokenRecusada() throws Exception {
         mvc().perform(post("/bully/eleicao").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"origemId\":1,\"vetorEnvio\":[0,1,0]}"))
@@ -61,7 +61,7 @@ class BullyControllerTest {
     @Test
     @DisplayName("POST /bully/coordenador com token aceito muda a lider que GET /bully/lider devolve")
     void coordenadorMudaALider() throws Exception {
-        mvc().perform(post("/bully/coordenador").header("X-Agencia-Token", TOKEN_DE_TESTE)
+        mvc().perform(post("/bully/coordenador").header("x-token-interno", TOKEN_DE_TESTE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"liderId\":2,\"vetorEnvio\":[0,0,1]}"))
                 .andExpect(status().isOk());
@@ -73,7 +73,7 @@ class BullyControllerTest {
     @Test
     @DisplayName("POST /bully/coordenador sem vetor devolve 400, nao 500")
     void coordenadorSemVetor() throws Exception {
-        mvc().perform(post("/bully/coordenador").header("X-Agencia-Token", TOKEN_DE_TESTE)
+        mvc().perform(post("/bully/coordenador").header("x-token-interno", TOKEN_DE_TESTE)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"liderId\":2}"))
                 .andExpect(status().isBadRequest());

@@ -5,6 +5,8 @@ target/
 
 # --- Logs de eventos gerados em runtime (Parte B/E) ---
 agencia/data/*.jsonl
+agencia/data/
+serverless/build/
 
 # --- Node / frontend (Parte G) ---
 node_modules/

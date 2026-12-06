@@ -8,7 +8,7 @@ import br.pucminas.iceibank.modelo.conta.ValorInvalidoException;
 import br.pucminas.iceibank.modelo.particao.Particionador;
 import br.pucminas.iceibank.modelo.relogio.CarimboVetorial;
 import br.pucminas.iceibank.modelo.relogio.RelogioVetorial;
-import br.pucminas.iceibank.repositorio.ContaRepositorio;
+import br.pucminas.iceibank.repositorio.EstadoDuravel;
 import br.pucminas.iceibank.repositorio.RegistroDeEventos;
 import br.pucminas.iceibank.repositorio.RegistroDeIdempotencia;
 import org.springframework.stereotype.Service;
@@ -20,7 +20,7 @@ import java.util.Map;
 public class TransferenciaService {
     private final int idAgencia;
     private final Particionador particionador;
-    private final ContaRepositorio repositorio;
+    private final EstadoDuravel estado;
     private final RelogioVetorial relogio;
     private final RegistroDeEventos eventos;
     private final Publicador publicador;
@@ -28,14 +28,14 @@ public class TransferenciaService {
 
     public TransferenciaService(AgenciaProperties propriedades,
                                 Particionador particionador,
-                                ContaRepositorio repositorio,
+                                EstadoDuravel estado,
                                 RelogioVetorial relogio,
                                 RegistroDeEventos eventos,
                                 Publicador publicador,
                                 RegistroDeIdempotencia idempotencia) {
         this.idAgencia = propriedades.id();
         this.particionador = particionador;
-        this.repositorio = repositorio;
+        this.estado = estado;
         this.relogio = relogio;
         this.eventos = eventos;
         this.publicador = publicador;
@@ -53,7 +53,7 @@ public class TransferenciaService {
     private Recibo transferir(OrdemDeTransferencia ordem) {
         validar(ordem);
 
-        Conta origem = repositorio.buscar(ordem.idOrigem())
+        Conta origem = estado.buscar(ordem.idOrigem())
                 .orElseThrow(() -> new ContaNaoEncontradaException(
                         "conta de origem nao encontrada nesta agencia: " + ordem.idOrigem()));
 
@@ -64,26 +64,24 @@ public class TransferenciaService {
     }
 
     private Recibo transferirLocal(OrdemDeTransferencia ordem, Conta origem) {
-        Conta destino = repositorio.buscar(ordem.idDestino())
+        Conta destino = estado.buscar(ordem.idDestino())
                 .orElseThrow(() -> new ContaNaoEncontradaException(
                         "conta de destino nao encontrada nesta agencia: " + ordem.idDestino()));
 
-        CarimboVetorial carimboDebito = relogio.eventoLocal();
-        origem.sacar(ordem.valor());
-        eventos.registrar("TRANSFERENCIA_DEBITO", carimboDebito, detalhes(ordem));
-
-        CarimboVetorial carimboCredito = relogio.eventoLocal();
-        destino.depositar(ordem.valor());
-        eventos.registrar("TRANSFERENCIA_CREDITO", carimboCredito, detalhes(ordem));
+        estado.alterar(() -> {
+            origem.sacar(ordem.valor());
+            destino.depositar(ordem.valor());
+        });
+        eventos.registrar("TRANSFERENCIA_DEBITO", relogio.eventoLocal(), detalhes(ordem));
+        eventos.registrar("TRANSFERENCIA_CREDITO", relogio.eventoLocal(), detalhes(ordem));
 
         return new Recibo("Transferencia concluida (mesma agencia).", true,
                 ordem.idOrigem(), ordem.idDestino(), ordem.valor(), origem.saldo(), false);
     }
 
     private Recibo transferirEntreAgencias(OrdemDeTransferencia ordem, Conta origem, int agenciaDestino) {
-        CarimboVetorial carimboDebito = relogio.eventoLocal();
-        origem.sacar(ordem.valor());
-        eventos.registrar("TRANSFERENCIA_DEBITO", carimboDebito, detalhes(ordem));
+        estado.alterar(() -> origem.sacar(ordem.valor()));
+        eventos.registrar("TRANSFERENCIA_DEBITO", relogio.eventoLocal(), detalhes(ordem));
 
         CarimboVetorial carimboEnvio = relogio.aoEnviar();
 
@@ -110,11 +108,11 @@ public class TransferenciaService {
                             + " (responsavel: agencia " + particionador.agenciaResponsavel(idConta) + ")");
         }
 
-        Conta conta = repositorio.buscar(idConta)
+        Conta conta = estado.buscar(idConta)
                 .orElseThrow(() -> new ContaNaoEncontradaException(
                         "conta nao encontrada nesta agencia: " + idConta));
 
-        conta.depositar(valor);
+        estado.alterar(() -> conta.depositar(valor));
         eventos.registrar("TRANSFERENCIA_CREDITO_REMOTO", carimbo,
                 Map.of("idConta", idConta, "valor", valor,
                         "agenciaOrigem", agenciaOrigem, "novoSaldo", conta.saldo()));

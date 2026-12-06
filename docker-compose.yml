@@ -32,9 +32,11 @@ services:
       AGENCIA_URLS: http://agencia-0:4016,http://agencia-1:4017,http://agencia-2:4018
       RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@broker:5672/%2F}
       JWT_SEGREDO: ${JWT_SEGREDO:-iceibank-sprint2-segredo-de-desenvolvimento-trocar-em-producao}
-      AGENCIA_TOKEN: ${AGENCIA_TOKEN:-token-interno-das-agencias-iceibank}
+      TOKEN_INTERNO: ${TOKEN_INTERNO:?defina TOKEN_INTERNO no arquivo .env}
+      FALHA_2PC: "${FALHA_2PC_0:-}"
     volumes:
       - dados-agencia-0:/app/data
+    restart: on-failure
     depends_on:
       broker:
         condition: service_healthy
@@ -48,8 +50,10 @@ services:
       <<: *ambiente-da-agencia
       AGENCIA_ID: 1
       SERVER_PORT: 4017
+      FALHA_2PC: "${FALHA_2PC_1:-}"
     volumes:
       - dados-agencia-1:/app/data
+    restart: on-failure
     depends_on:
       broker:
         condition: service_healthy
@@ -63,8 +67,10 @@ services:
       <<: *ambiente-da-agencia
       AGENCIA_ID: 2
       SERVER_PORT: 4018
+      FALHA_2PC: "${FALHA_2PC_2:-}"
     volumes:
       - dados-agencia-2:/app/data
+    restart: on-failure
     depends_on:
       broker:
         condition: service_healthy
