@@ -87,8 +87,10 @@ public class ServicoBully {
             paraEleicoes.execute(this::iniciarEleicao);
             return;
         }
-        liderAtual.set(liderId);
-        registro.registrar("LIDER_ANUNCIADO", carimbo, Map.of("liderId", liderId, "agencia", idAgencia));
+        Integer anterior = liderAtual.getAndSet(liderId);
+        if (anterior == null || anterior != liderId) {
+            registro.registrar("LIDER_ANUNCIADO", carimbo, Map.of("liderId", liderId, "agencia", idAgencia));
+        }
     }
 
     public void verificarLider() {
@@ -98,6 +100,7 @@ public class ServicoBully {
             return;
         }
         if (lider == idAgencia) {
+            anunciarParaAsOutras();
             return;
         }
         if (mensageiro.estaViva(lider)) {
@@ -145,6 +148,10 @@ public class ServicoBully {
     private void tornarMeLider() {
         liderAtual.set(idAgencia);
         registro.registrar("TORNOU_LIDER", relogio.eventoLocal(), Map.of("idAgencia", idAgencia));
+        anunciarParaAsOutras();
+    }
+
+    private void anunciarParaAsOutras() {
         for (int destino = 0; destino < totalDeAgencias; destino++) {
             if (destino != idAgencia) {
                 mensageiro.anunciarCoordenador(destino, idAgencia, relogio.aoEnviar());

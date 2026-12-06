@@ -214,17 +214,62 @@ class ServicoBullyTest {
         }
 
         @Test
-        @DisplayName("a propria lider nao verifica ninguem")
-        void liderNaoSeVerifica() {
+        @DisplayName("a lider nao pinga ninguem: reanuncia que e a lider, sem encher o log de quem ja sabia")
+        void liderReanunciaSemPingar() {
             RedeEmMemoria rede = new RedeEmMemoria();
             ServicoBully dois = rede.agencia(2);
+            rede.agencia(0);
+            rede.agencia(1);
             dois.iniciarEleicao();
-            int eventosAntes = rede.registro(2).eventos.size();
+            rede.coordenadoresEnviados.clear();
+            int eventosDaLider = rede.registro(2).eventos.size();
+            int eventosDaZero = rede.registro(0).eventos.size();
 
             dois.verificarLider();
 
-            assertThat(rede.registro(2).eventos).hasSize(eventosAntes);
             assertThat(rede.pings).isEmpty();
+            assertThat(rede.coordenadoresEnviados).containsExactlyInAnyOrder("2->0", "2->1");
+            assertThat(rede.registro(2).eventos).hasSize(eventosDaLider);
+            assertThat(rede.registro(0).eventos).hasSize(eventosDaZero);
+        }
+
+        @Test
+        @DisplayName("duas lideres ao mesmo tempo (anuncio perdido na volta da 2): o reanuncio converge todas para a 2")
+        void duasLideresConvergem() {
+            RedeEmMemoria rede = new RedeEmMemoria();
+            ServicoBully zero = rede.agencia(0);
+            ServicoBully um = rede.agencia(1);
+            ServicoBully dois = rede.agencia(2);
+            dois.iniciarEleicao();
+            rede.derrubar(2);
+            um.iniciarEleicao();
+            rede.nos[2] = dois;
+            assertThat(um.liderAtual()).contains(1);
+            assertThat(dois.liderAtual()).contains(2);
+
+            dois.verificarLider();
+
+            assertThat(zero.liderAtual()).contains(2);
+            assertThat(um.liderAtual()).contains(2);
+            assertThat(dois.liderAtual()).contains(2);
+        }
+
+        @Test
+        @DisplayName("lider de ID menor reanunciando para uma maior viva provoca eleicao, e a maior assume")
+        void liderMenorReanunciandoPerde() {
+            RedeEmMemoria rede = new RedeEmMemoria();
+            ServicoBully zero = rede.agencia(0);
+            ServicoBully um = rede.agencia(1);
+            ServicoBully dois = rede.agencia(2);
+            dois.iniciarEleicao();
+            rede.derrubar(2);
+            um.iniciarEleicao();
+            rede.nos[2] = dois;
+
+            um.verificarLider();
+
+            assertThat(zero.liderAtual()).contains(2);
+            assertThat(um.liderAtual()).contains(2);
         }
 
         @Test
