@@ -12,6 +12,13 @@ bully:
   intervalo-ms: ${BULLY_INTERVALO_MS:3000}
   ativo: ${BULLY_ATIVO:true}
 
+dpc:
+  timeout-ms: ${DPC_TIMEOUT_MS:2000}
+  intervalo-ms: ${DPC_INTERVALO_MS:3000}
+  timeout-encaminhamento-ms: ${DPC_TIMEOUT_ENCAMINHAMENTO_MS:15000}
+  falha: ${FALHA_2PC:}
+  ativo: ${DPC_ATIVO:true}
+
 mensageria:
   url: ${RABBITMQ_URL:}
   exchange: ${RABBITMQ_EXCHANGE:iceibank.eventos}

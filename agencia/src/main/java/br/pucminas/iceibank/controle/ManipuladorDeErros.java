@@ -13,6 +13,7 @@ import br.pucminas.iceibank.controle.dto.ConflitoResposta;
 import br.pucminas.iceibank.controle.dto.ContaResposta;
 import br.pucminas.iceibank.controle.dto.ErroResposta;
 import br.pucminas.iceibank.servico.ConflitoDeSincronizacaoException;
+import br.pucminas.iceibank.transacao.TransacaoDesconhecidaException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -70,6 +71,11 @@ public class ManipuladorDeErros {
 
     @ExceptionHandler(ChaveIdempotenciaConflitanteException.class)
     public ResponseEntity<ErroResposta> chaveConflitante(ChaveIdempotenciaConflitanteException e) {
+        return resposta(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(TransacaoDesconhecidaException.class)
+    public ResponseEntity<ErroResposta> transacaoDesconhecida(TransacaoDesconhecidaException e) {
         return resposta(HttpStatus.CONFLICT, e.getMessage());
     }
 
