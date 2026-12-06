@@ -1,0 +1,78 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #16171a; font-family: Inter, sans-serif; color: #e8eaed; overflow: hidden; }
+    .wrap { position: absolute; inset: 0; }
+    .head { position: absolute; left: 140px; top: 66px; width: 1640px; height: 96px; }
+    .tag { font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 28px; line-height: 1; color: #7cc4ff; letter-spacing: 0.02em; }
+    .titulo { margin-top: 12px; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; color: #f4f6f8; }
+    .legenda { position: absolute; left: 140px; top: 884px; width: 1640px; height: 84px; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 0 36px; background: rgba(10, 12, 16, 0.82); border: 1px solid rgba(124, 196, 255, 0.28); border-radius: 14px; font-size: 29px; font-weight: 500; color: #f1f3f5; }
+
+    .term { position: absolute; left: 140px; top: 190px; width: 700px; height: 660px; padding: 28px 30px; border-radius: 12px; background: #1e1f22; box-shadow: 0 0 0 1px rgba(255,255,255,0.07);
+      font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: 23px; line-height: 1.75; color: #e8eaed; }
+    .term .cmd { color: #7ee787; }
+    .term.log { left: 880px; width: 900px; font-size: 18.5px; line-height: 1.68; white-space: nowrap; overflow: hidden; }
+    .hash { color: #ffbe6e; }
+    .log .out { overflow: hidden; text-overflow: ellipsis; }
+  </style>
+  <div id="root" data-composition-id="testes" data-width="1920" data-height="1080">
+    <div id="testes-head" class="head"><div class="tag">Bloco 11</div><div class="titulo">Testes e histórico</div></div>
+    <div id="testes-legenda" class="legenda">230 backend · 15 Lambdas · 17 frontend · 49 app · TDD, commits incrementais</div>
+    <div id="testes-term" class="term">
+      <div id="testes-t1" class="cmd">$ (cd agencia &amp;&amp; mvn -q test)</div>
+      <div id="testes-t2" class="out">backend: 230 testes · 0 falhas</div>
+      <div id="testes-t3" class="cmd">$ (cd serverless &amp;&amp; npm test)</div>
+      <div id="testes-t4" class="out">ℹ tests 15 · ℹ pass 15 · ℹ fail 0</div>
+      <div id="testes-t5" class="cmd">$ (cd frontend &amp;&amp; npm test)</div>
+      <div id="testes-t6" class="out">ℹ tests 17 · ℹ pass 17 · ℹ fail 0</div>
+      <div id="testes-t7" class="cmd">$ grep -rE '(test|testWidgets)\(' app_mobile/test | wc -l</div>
+      <div id="testes-t8" class="out">49</div>
+    </div>
+    <div id="testes-log" class="term log">
+      <div class="cmd">$ git log --oneline | head -12</div>
+      <div id="testes-g1" class="out"><span class="hash">81d919d</span> fix(nuvem): rede das lambdas segue o nome do projeto do compose</div>
+      <div id="testes-g2" class="out"><span class="hash">8ba9788</span> docs(sprint4): parte F, funcionalidade adicional (outbox) e README da nuvem</div>
+      <div id="testes-g3" class="out"><span class="hash">60b4937</span> test(outbox): comprovante sai da caixa de saida quando a nuvem volta</div>
+      <div id="testes-g4" class="out"><span class="hash">2b35c08</span> feat(outbox): comprovante gravado junto com a decisao e publicado ate a nuvem confirmar</div>
+      <div id="testes-g5" class="out"><span class="hash">2e1ccf8</span> test(nuvem): transferencia conclui com o localstack parado</div>
+      <div id="testes-g6" class="out"><span class="hash">65b41eb</span> fix(nuvem): comprovante so para a dona da conta, e LocalStack so no loopback</div>
+      <div id="testes-g7" class="out"><span class="hash">563495c</span> feat(nuvem): localstack com sns, sqs, lambda, s3 e dynamodb</div>
+      <div id="testes-g8" class="out"><span class="hash">f6c51da</span> fix(seguranca): rota interna classificada pelo caminho normalizado</div>
+      <div id="testes-g9" class="out"><span class="hash">da02263</span> docs(sprint4): respostas das partes A a E, registro dos cinco cenarios de falha e README</div>
+      <div id="testes-g10" class="out"><span class="hash">e17fe99</span> test(2pc): troca de lider com transacao em duvida</div>
+      <div id="testes-g11" class="out"><span class="hash">52efdc5</span> fix(2pc): aborto presumido diz o motivo e motivos repetidos aparecem uma vez</div>
+      <div id="testes-g12" class="out"><span class="hash">871cd38</span> fix(2pc): a transacao pertence a coordenadora que pediu o primeiro voto</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#testes-head", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+    tl.fromTo("#testes-legenda", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.to(["#testes-head", "#testes-legenda"], { opacity: 0, duration: 0.4, ease: "power1.in" }, 34.550000000000004);
+    tl.fromTo("#testes-t1", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0.80);
+    tl.fromTo("#testes-t2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 1.70);
+    tl.fromTo("#testes-t3", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 2.60);
+    tl.fromTo("#testes-t4", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 3.50);
+    tl.fromTo("#testes-t5", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 4.40);
+    tl.fromTo("#testes-t6", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 5.30);
+    tl.fromTo("#testes-t7", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 6.20);
+    tl.fromTo("#testes-t8", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 7.10);
+    tl.fromTo("#testes-log", { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.6, ease: "power3.out" }, 8.5);
+    tl.fromTo("#testes-g1", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 9.20);
+    tl.fromTo("#testes-g2", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 9.55);
+    tl.fromTo("#testes-g3", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 9.90);
+    tl.fromTo("#testes-g4", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 10.25);
+    tl.fromTo("#testes-g5", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 10.60);
+    tl.fromTo("#testes-g6", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 10.95);
+    tl.fromTo("#testes-g7", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 11.30);
+    tl.fromTo("#testes-g8", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 11.65);
+    tl.fromTo("#testes-g9", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 12.00);
+    tl.fromTo("#testes-g10", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 12.35);
+    tl.fromTo("#testes-g11", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 12.70);
+    tl.fromTo("#testes-g12", { opacity: 0 }, { opacity: 1, duration: 0.25 }, 13.05);
+    tl.fromTo(["#testes-term", "#testes-log"], { scale: 1 }, { scale: 1.02, duration: 21, ease: "none" }, 13.5);
+    tl.to(["#testes-term", "#testes-log"], { opacity: 0, duration: 0.4, ease: "power1.in" }, 34.550000000000004);
+
+    window.__timelines["testes"] = tl;
+  </script>
+</template>

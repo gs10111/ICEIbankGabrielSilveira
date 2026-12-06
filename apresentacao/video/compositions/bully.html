@@ -1,0 +1,52 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #16171a; font-family: Inter, sans-serif; color: #e8eaed; overflow: hidden; }
+    .wrap { position: absolute; inset: 0; }
+    .head { position: absolute; left: 140px; top: 66px; width: 1640px; height: 96px; }
+    .tag { font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 28px; line-height: 1; color: #7cc4ff; letter-spacing: 0.02em; }
+    .titulo { margin-top: 12px; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; color: #f4f6f8; }
+    .legenda { position: absolute; left: 140px; top: 884px; width: 1640px; height: 84px; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 0 36px; background: rgba(10, 12, 16, 0.82); border: 1px solid rgba(124, 196, 255, 0.28); border-radius: 14px; font-size: 29px; font-weight: 500; color: #f1f3f5; }
+
+    .shot { position: absolute; inset: 0; }
+    .win { position: absolute; overflow: hidden; border-radius: 12px; background: #1e1f22; box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07); }
+    .win img { display: block; }
+  </style>
+  <div id="root" data-composition-id="bully" data-width="1920" data-height="1080">
+    <div id="bully-head" class="head"><div class="tag">Bloco 4 · Sprint 3</div><div class="titulo">Eleição de líder (Bully)</div></div>
+    <div id="bully-legenda" class="legenda">Bully: a líder cai, a maior agência viva assume; ela volta e retoma</div>
+    <div id="bully-s1" class="clip shot" data-start="0" data-duration="15" data-track-index="1">
+      <div id="bully-s1-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="bully-s1-img" src="assets/ev/eleicao-inicial.png" style="width:1640px; height:1480px;" alt="" />
+      </div>
+    </div>
+    <div id="bully-s2" class="clip shot" data-start="15" data-duration="15" data-track-index="2">
+      <div id="bully-s2-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="bully-s2-img" src="assets/ev/failover.png" style="width:1640px; height:969px;" alt="" />
+      </div>
+    </div>
+    <div id="bully-s3" class="clip shot" data-start="30" data-duration="15" data-track-index="3">
+      <div id="bully-s3-win" class="win" data-layout-allow-overflow style="left:140px; top:181.5px; width:1640px; height:673px;">
+        <img id="bully-s3-img" src="assets/ev/failover-retorno.png" style="width:1640px; height:673px;" alt="" />
+      </div>
+    </div>
+
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#bully-head", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+    tl.fromTo("#bully-legenda", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.to(["#bully-head", "#bully-legenda"], { opacity: 0, duration: 0.4, ease: "power1.in" }, 44.550000000000004);
+    tl.fromTo("#bully-s1-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 0.05);
+    tl.fromTo("#bully-s1-img", { y: 0 }, { y: -800, duration: 11.00, ease: "sine.inOut" }, 1.80);
+    tl.to("#bully-s1-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 14.55);
+    tl.fromTo("#bully-s2-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 15.05);
+    tl.fromTo("#bully-s2-img", { y: 0 }, { y: -289, duration: 11.00, ease: "sine.inOut" }, 16.80);
+    tl.to("#bully-s2-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 29.55);
+    tl.fromTo("#bully-s3-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 30.05);
+    tl.fromTo("#bully-s3-img", { scale: 1 }, { scale: 1.035, duration: 14.5, ease: "none" }, 30.3);
+    tl.to("#bully-s3-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 44.55);
+
+    window.__timelines["bully"] = tl;
+  </script>
+</template>

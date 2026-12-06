@@ -1,0 +1,14 @@
+81d919d fix(nuvem): rede das lambdas segue o nome do projeto do compose
+8ba9788 docs(sprint4): parte F, funcionalidade adicional (outbox) e README da nuvem
+60b4937 test(outbox): comprovante sai da caixa de saida quando a nuvem volta
+2b35c08 feat(outbox): comprovante gravado junto com a decisao e publicado ate a nuvem confirmar
+2e1ccf8 test(nuvem): transferencia conclui com o localstack parado
+65b41eb fix(nuvem): comprovante so para a dona da conta, e LocalStack so no loopback
+563495c feat(nuvem): localstack com sns, sqs, lambda, s3 e dynamodb
+f6c51da fix(seguranca): rota interna classificada pelo caminho normalizado
+da02263 docs(sprint4): respostas das partes A a E, registro dos cinco cenarios de falha e README
+e17fe99 test(2pc): troca de lider com transacao em duvida
+52efdc5 fix(2pc): aborto presumido diz o motivo e motivos repetidos aparecem uma vez
+871cd38 fix(2pc): a transacao pertence a coordenadora que pediu o primeiro voto
+ebc6d28 test(2pc): cenarios de falha de participante e coordenador, e bloqueio
+c6b0e12 fix(bully): a lider reanuncia a cada heartbeat e desfaz duas lideres

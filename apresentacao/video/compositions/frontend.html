@@ -1,0 +1,60 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #16171a; font-family: Inter, sans-serif; color: #e8eaed; overflow: hidden; }
+    .wrap { position: absolute; inset: 0; }
+    .head { position: absolute; left: 140px; top: 66px; width: 1640px; height: 96px; }
+    .tag { font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 28px; line-height: 1; color: #7cc4ff; letter-spacing: 0.02em; }
+    .titulo { margin-top: 12px; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; color: #f4f6f8; }
+    .legenda { position: absolute; left: 140px; top: 884px; width: 1640px; height: 84px; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 0 36px; background: rgba(10, 12, 16, 0.82); border: 1px solid rgba(124, 196, 255, 0.28); border-radius: 14px; font-size: 29px; font-weight: 500; color: #f1f3f5; }
+
+    .shot { position: absolute; inset: 0; }
+    .win { position: absolute; overflow: hidden; border-radius: 12px; background: #1e1f22; box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07); }
+    .win img { display: block; }
+  </style>
+  <div id="root" data-composition-id="frontend" data-width="1920" data-height="1080">
+    <div id="frontend-head" class="head"><div class="tag">Bloco 3 · Sprints 1 a 3</div><div class="titulo">Frontend, linha do tempo e app</div></div>
+    <div id="frontend-legenda" class="legenda">Sprint 1–2: JWT, relógio vetorial, eventos via RabbitMQ · Sprint 3: app Flutter</div>
+    <div id="frontend-s1" class="clip shot" data-start="0" data-duration="13" data-track-index="1">
+      <div id="frontend-s1-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="frontend-s1-img" src="assets/ev/frontend-1.png" style="width:1640px; height:839px;" alt="" />
+      </div>
+    </div>
+    <div id="frontend-s2" class="clip shot" data-start="13" data-duration="13" data-track-index="2">
+      <div id="frontend-s2-win" class="win" data-layout-allow-overflow style="left:410px; top:178px; width:1100px; height:680px;">
+        <img id="frontend-s2-img" src="assets/ev/linha-do-tempo-front.png" style="width:1100px; height:710px;" alt="" />
+      </div>
+    </div>
+    <div id="frontend-s3" class="clip shot" data-start="26" data-duration="20" data-track-index="3">
+      <div id="frontend-s3-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="frontend-s3-img" src="assets/ev/linha-do-tempo-causal.png" style="width:1640px; height:4319px;" alt="" />
+      </div>
+    </div>
+    <div id="frontend-s4" class="clip shot" data-start="46" data-duration="14" data-track-index="4">
+      <div id="frontend-s4-win" class="win" data-layout-allow-overflow style="left:680px; top:178px; width:560px; height:680px;">
+        <img id="frontend-s4-img" src="assets/ev/app-lider-atual.png" style="width:560px; height:1280px;" alt="" />
+      </div>
+    </div>
+
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#frontend-head", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+    tl.fromTo("#frontend-legenda", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.to(["#frontend-head", "#frontend-legenda"], { opacity: 0, duration: 0.4, ease: "power1.in" }, 59.550000000000004);
+    tl.fromTo("#frontend-s1-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 0.05);
+    tl.fromTo("#frontend-s1-img", { y: 0 }, { y: -159, duration: 9.48, ease: "sine.inOut" }, 1.56);
+    tl.to("#frontend-s1-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 12.55);
+    tl.fromTo("#frontend-s2-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 13.05);
+    tl.fromTo("#frontend-s2-img", { y: 0 }, { y: -30, duration: 9.48, ease: "sine.inOut" }, 14.56);
+    tl.to("#frontend-s2-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 25.55);
+    tl.fromTo("#frontend-s3-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 26.05);
+    tl.fromTo("#frontend-s3-img", { y: 0 }, { y: -3639, duration: 14.80, ease: "sine.inOut" }, 28.40);
+    tl.to("#frontend-s3-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 45.55);
+    tl.fromTo("#frontend-s4-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 46.05);
+    tl.fromTo("#frontend-s4-img", { y: 0 }, { y: -600, duration: 10.24, ease: "sine.inOut" }, 47.68);
+    tl.to("#frontend-s4-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 59.55);
+
+    window.__timelines["frontend"] = tl;
+  </script>
+</template>

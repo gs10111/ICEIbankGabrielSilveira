@@ -1,0 +1,52 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #16171a; font-family: Inter, sans-serif; color: #e8eaed; overflow: hidden; }
+    .wrap { position: absolute; inset: 0; }
+    .head { position: absolute; left: 140px; top: 66px; width: 1640px; height: 96px; }
+    .tag { font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 28px; line-height: 1; color: #7cc4ff; letter-spacing: 0.02em; }
+    .titulo { margin-top: 12px; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; color: #f4f6f8; }
+    .legenda { position: absolute; left: 140px; top: 884px; width: 1640px; height: 84px; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 0 36px; background: rgba(10, 12, 16, 0.82); border: 1px solid rgba(124, 196, 255, 0.28); border-radius: 14px; font-size: 29px; font-weight: 500; color: #f1f3f5; }
+
+    .shot { position: absolute; inset: 0; }
+    .win { position: absolute; overflow: hidden; border-radius: 12px; background: #1e1f22; box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07); }
+    .win img { display: block; }
+  </style>
+  <div id="root" data-composition-id="nuvem" data-width="1920" data-height="1080">
+    <div id="nuvem-head" class="head"><div class="tag">Bloco 9 · Parte F</div><div class="titulo">Nuvem local com LocalStack</div></div>
+    <div id="nuvem-legenda" class="legenda">SNS → SQS → Lambda → S3 + DynamoDB · API só para a dona da conta (200 / 401 / 404)</div>
+    <div id="nuvem-s1" class="clip shot" data-start="0" data-duration="22" data-track-index="1">
+      <div id="nuvem-s1-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="nuvem-s1-img" src="assets/ev/localstack-saude.png" style="width:1640px; height:881px;" alt="" />
+      </div>
+    </div>
+    <div id="nuvem-s2" class="clip shot" data-start="22" data-duration="30" data-track-index="2">
+      <div id="nuvem-s2-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="nuvem-s2-img" src="assets/ev/comprovante-s3-dynamo.png" style="width:1640px; height:1032px;" alt="" />
+      </div>
+    </div>
+    <div id="nuvem-s3" class="clip shot" data-start="52" data-duration="28" data-track-index="3">
+      <div id="nuvem-s3-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="nuvem-s3-img" src="assets/ev/api-comprovante.png" style="width:1640px; height:881px;" alt="" />
+      </div>
+    </div>
+
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#nuvem-head", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+    tl.fromTo("#nuvem-legenda", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.to(["#nuvem-head", "#nuvem-legenda"], { opacity: 0, duration: 0.4, ease: "power1.in" }, 79.55);
+    tl.fromTo("#nuvem-s1-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 0.05);
+    tl.fromTo("#nuvem-s1-img", { y: 0 }, { y: -201, duration: 16.32, ease: "sine.inOut" }, 2.64);
+    tl.to("#nuvem-s1-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 21.55);
+    tl.fromTo("#nuvem-s2-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 22.05);
+    tl.fromTo("#nuvem-s2-img", { y: 0 }, { y: -352, duration: 23.60, ease: "sine.inOut" }, 25.00);
+    tl.to("#nuvem-s2-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 51.55);
+    tl.fromTo("#nuvem-s3-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 52.05);
+    tl.fromTo("#nuvem-s3-img", { y: 0 }, { y: -201, duration: 21.60, ease: "sine.inOut" }, 55.00);
+    tl.to("#nuvem-s3-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 79.55);
+
+    window.__timelines["nuvem"] = tl;
+  </script>
+</template>
