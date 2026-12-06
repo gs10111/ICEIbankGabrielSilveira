@@ -187,11 +187,8 @@ public class Coordenador {
     private ResultadoTransferencia repetida(Coordenacao existente, int idOrigem, int idDestino, BigDecimal valor,
                                             String chave) {
         if (!existente.mesmaOperacaoQue(idOrigem, idDestino, valor)) {
-            Operacao debito = existente.membro(Operacao.Tipo.DEBITO).operacao();
             throw new ChaveIdempotenciaConflitanteException("chave de idempotencia '" + chave
-                    + "' ja foi usada para outra transferencia (origem=" + debito.idConta()
-                    + ", destino=" + existente.membro(Operacao.Tipo.CREDITO).operacao().idConta()
-                    + ", valor=" + debito.valor() + ")");
+                    + "' ja foi usada para outra transferencia desta conta: gere uma chave nova");
         }
         if (existente.decisao() == null) {
             throw new ChaveIdempotenciaConflitanteException("a transferencia com a chave '" + chave
