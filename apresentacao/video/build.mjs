@@ -1,11 +1,15 @@
 // Gera index.html e compositions/*.html a partir da lista de blocos abaixo.
 // Rode `node build.mjs` depois de mudar tempos, legendas ou prints.
-import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+// `node build.mjs sprint4` gera a versão curta, só da Sprint 4, em ../video-sprint4/.
+import { writeFileSync, mkdirSync, readFileSync, cpSync } from "node:fs";
+
+const CURTA = process.argv[2] === "sprint4";
+const OUT = CURTA ? "../video-sprint4" : ".";
 
 const FADE = 0.4;
 const VIEW = { x: 140, y: 178, w: 1640, h: 680 };
 
-const blocos = [
+const blocosCompletos = [
   { id: "abertura", kind: "abertura", dur: 15 },
   { id: "arquitetura", kind: "arquitetura", dur: 35,
     tag: "Bloco 1 · Arquitetura", titulo: "Três agências, uma líder e a nuvem ao lado",
@@ -42,6 +46,36 @@ const blocos = [
   { id: "encerramento", kind: "encerramento", dur: 15 },
 ];
 
+// Versão curta: só a Sprint 4, com os mesmos prints e tempos menores (~4 min).
+const blocosSprint4 = [
+  { id: "abertura", kind: "abertura", dur: 10 },
+  { id: "arquitetura", kind: "arquitetura", dur: 25,
+    tag: "Sprint 4 · Visão geral", titulo: "A líder coordena o 2PC, a nuvem fica ao lado",
+    legenda: "3 agências · contas por id % 3 · a líder Bully coordena o 2PC · nuvem fora do caminho crítico" },
+  { id: "doispc", tag: "Sprint 4 · Partes B e C", titulo: "2PC: COMMIT e ABORT",
+    legenda: "fase 1: reserva + voto durável · fase 2: decisão durável · COMMIT só com todos SIM",
+    shots: [["2pc-commit.png", 22], ["2pc-abort.png", 18]] },
+  { id: "falhas", tag: "Sprint 4 · Parte D", titulo: "Falhas no meio do protocolo",
+    legenda: "votou SIM e caiu: volta, consulta a coordenadora e aplica · sem coordenadora, o 2PC bloqueia",
+    shots: [["falha-participante.png", 16], ["falha-coordenador.png", 14], ["bloqueio.png", 22]] },
+  { id: "token", tag: "Sprint 4 · Parte A", titulo: "Rotas internas protegidas",
+    legenda: "rotas entre agências exigem x-token-interno (sem default no código)",
+    shots: [["token-interno-401.png", 14]] },
+  { id: "observa", tag: "Sprint 4 · Parte E", titulo: "Observabilidade: transacoes.js",
+    legenda: "transacoes.js: saldos, reservas, coordenações, participações e o invariante",
+    shots: [["transacoes-js.png", 15]] },
+  { id: "nuvem", tag: "Sprint 4 · Parte F", titulo: "Nuvem local com LocalStack",
+    legenda: "SNS → SQS → Lambda → S3 + DynamoDB · API só para a dona da conta (200 / 401 / 404)",
+    shots: [["comprovante-s3-dynamo.png", 20], ["api-comprovante.png", 18]] },
+  { id: "outbox", tag: "Sprint 4 · Funcionalidade adicional", titulo: "Nuvem fora do ar + outbox",
+    legenda: "nuvem caiu: a transferência conclui; o comprovante espera na caixa de saída e sai quando ela volta",
+    shots: [["nuvem-fora-do-ar.png", 18], ["outbox.png", 20]] },
+  { id: "testes", kind: "testes", dur: 20, tag: "Sprint 4 · Testes", titulo: "Testes e histórico",
+    legenda: "230 backend · 15 Lambdas · 17 frontend · 49 app · TDD, commits incrementais" },
+  { id: "encerramento", kind: "encerramento", dur: 8 },
+];
+
+const blocos = CURTA ? blocosSprint4 : blocosCompletos;
 for (const b of blocos) if (b.shots) b.dur = b.shots.reduce((s, x) => s + x[1], 0);
 
 const sizes = JSON.parse(readFileSync("assets/ev/sizes.json", "utf8"));
@@ -232,15 +266,20 @@ ${log.map((l, i) => `      <div id="testes-g${i + 1}" class="out"><span class="h
   return scene(b.id, css, html, js);
 }
 
-mkdirSync("compositions", { recursive: true });
+mkdirSync(`${OUT}/compositions`, { recursive: true });
+if (CURTA) {
+  cpSync("assets", `${OUT}/assets`, { recursive: true });
+  for (const f of ["hyperframes.json", "package.json", ".gitignore"]) cpSync(f, `${OUT}/${f}`);
+  writeFileSync(`${OUT}/meta.json`, JSON.stringify({ id: "video-sprint4", name: "video-sprint4" }, null, 2));
+}
 let t = 0, hosts = "";
 blocos.forEach((b, i) => {
   let src;
   if (b.kind === "abertura")
     src = cardScene(b, [
       ["marca", "SISTEMAS DISTRIBUÍDOS · PUC MINAS · GABRIEL SILVEIRA"],
-      ["grande", "ICEIBank — banco distribuído"],
-      ["sub", "Sprints 1 a 4: agências, relógios vetoriais, mensageria, Bully,<br/>2PC e nuvem local com LocalStack"],
+      ["grande", CURTA ? "ICEIBank — Sprint 4" : "ICEIBank — banco distribuído"],
+      ["sub", CURTA ? "Sprint 4: transferências entre agências com 2PC,<br/>falhas, observabilidade e nuvem local com LocalStack" : "Sprints 1 a 4: agências, relógios vetoriais, mensageria, Bully,<br/>2PC e nuvem local com LocalStack"],
     ]);
   else if (b.kind === "encerramento")
     src = cardScene(b, [
@@ -251,14 +290,14 @@ blocos.forEach((b, i) => {
   else if (b.kind === "arquitetura") src = arquitetura(b);
   else if (b.kind === "testes") src = testes(b);
   else src = shotsScene(b);
-  writeFileSync(`compositions/${b.id}.html`, src);
+  writeFileSync(`${OUT}/compositions/${b.id}.html`, src);
   hosts += `      <div id="${b.id}" data-composition-id="${b.id}" data-composition-src="compositions/${b.id}.html" data-start="${t}" data-duration="${b.dur}" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>\n`;
   console.log(`${String(i).padStart(2)} ${b.id.padEnd(13)} ${String(t).padStart(4)}s  +${b.dur}s`);
   t += b.dur;
 });
 console.log(`total ${t}s (${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")})`);
 
-writeFileSync("index.html", `<!doctype html>
+writeFileSync(`${OUT}/index.html`, `<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />

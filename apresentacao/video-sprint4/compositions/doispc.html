@@ -1,0 +1,44 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #16171a; font-family: Inter, sans-serif; color: #e8eaed; overflow: hidden; }
+    .wrap { position: absolute; inset: 0; }
+    .head { position: absolute; left: 140px; top: 66px; width: 1640px; height: 96px; }
+    .tag { font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 28px; line-height: 1; color: #7cc4ff; letter-spacing: 0.02em; }
+    .titulo { margin-top: 12px; font-size: 46px; font-weight: 700; letter-spacing: -0.02em; color: #f4f6f8; }
+    .legenda { position: absolute; left: 140px; top: 884px; width: 1640px; height: 84px; display: flex; align-items: center; justify-content: center; text-align: center;
+      padding: 0 36px; background: rgba(10, 12, 16, 0.82); border: 1px solid rgba(124, 196, 255, 0.28); border-radius: 14px; font-size: 29px; font-weight: 500; color: #f1f3f5; }
+
+    .shot { position: absolute; inset: 0; }
+    .win { position: absolute; overflow: hidden; border-radius: 12px; background: #1e1f22; box-shadow: 0 24px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07); }
+    .win img { display: block; }
+  </style>
+  <div id="root" data-composition-id="doispc" data-width="1920" data-height="1080">
+    <div id="doispc-head" class="head"><div class="tag">Sprint 4 · Partes B e C</div><div class="titulo">2PC: COMMIT e ABORT</div></div>
+    <div id="doispc-legenda" class="legenda">fase 1: reserva + voto durável · fase 2: decisão durável · COMMIT só com todos SIM</div>
+    <div id="doispc-s1" class="clip shot" data-start="0" data-duration="22" data-track-index="1">
+      <div id="doispc-s1-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="doispc-s1-img" src="assets/ev/2pc-commit.png" style="width:1640px; height:1133px;" alt="" />
+      </div>
+    </div>
+    <div id="doispc-s2" class="clip shot" data-start="22" data-duration="18" data-track-index="2">
+      <div id="doispc-s2-win" class="win" data-layout-allow-overflow style="left:140px; top:178px; width:1640px; height:680px;">
+        <img id="doispc-s2-img" src="assets/ev/2pc-abort.png" style="width:1640px; height:1108px;" alt="" />
+      </div>
+    </div>
+
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#doispc-head", { opacity: 0, y: -16 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.1);
+    tl.fromTo("#doispc-legenda", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" }, 0.5);
+    tl.to(["#doispc-head", "#doispc-legenda"], { opacity: 0, duration: 0.4, ease: "power1.in" }, 39.550000000000004);
+    tl.fromTo("#doispc-s1-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 0.05);
+    tl.fromTo("#doispc-s1-img", { y: 0 }, { y: -453, duration: 16.32, ease: "sine.inOut" }, 2.64);
+    tl.to("#doispc-s1-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 21.55);
+    tl.fromTo("#doispc-s2-win", { opacity: 0, scale: 0.985 }, { opacity: 1, scale: 1, duration: 0.6000000000000001, ease: "power2.out" }, 22.05);
+    tl.fromTo("#doispc-s2-img", { y: 0 }, { y: -428, duration: 13.28, ease: "sine.inOut" }, 24.16);
+    tl.to("#doispc-s2-win", { opacity: 0, duration: 0.4, ease: "power1.in" }, 39.55);
+
+    window.__timelines["doispc"] = tl;
+  </script>
+</template>
